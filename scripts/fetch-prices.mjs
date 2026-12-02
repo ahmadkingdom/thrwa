@@ -16,7 +16,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const mask = t => String(t).split(TOKEN).join("***").replace(/\s+/g, " ").slice(0, 160);
 // Candidate ways to call GuruFocus (the classic "public" API and the newer Data API).
 const PUB = `https://api.gurufocus.com/public/user/${TOKEN}`;
-const CANDIDATES = [];
+const CANDIDATES = [
+  // works (verified 2026-12-02): GuruFocus Data API with Bearer token
+  { name: "data-api bearer", url: c => `https://api.gurufocus.com/data/stocks/${encodeURIComponent("SAU:" + c)}/profile`, headers: { Authorization: `Bearer ${TOKEN}` } },
+];
+// fallbacks, only tried if the method above stops working
 for (const fmt of [c => `SAU:${c}`, c => `XSAU:${c}`, c => `${c}.SR`]) {
   CANDIDATES.push({ name: `public-quote ${fmt("X")}`, url: c => `${PUB}/stock/${encodeURIComponent(fmt(c))}/quote` });
   CANDIDATES.push({ name: `public-summary ${fmt("X")}`, url: c => `${PUB}/stock/${encodeURIComponent(fmt(c))}/summary` });
