@@ -1,13 +1,11 @@
 {
  "v": 1,
- "updatedAt": "2026-12-02T08:53:25.520Z",
- "ok": 0,
- "failed": 21,
- "statuses": {
-  "quote:400": 21,
-  "summary:400": 21
- },
- "salt": "tsfeMsZJWjluxLbU5xm4Xw==",
- "iv": "8Dy+FI2GZWWDQntZ",
- "ct": "/6hKr5KIXgbIixAbHQFpNylzRXa6fhUPYsHZa1w9YpEoMFj2oUOCEaBYY8hhOI3MHLPH26YUMPFdG9Ru+/Cb240klV4="
+ "updatedAt": "2026-12-02T08:55:23.138Z",
+ "method": "https://api.gurufocus.com/data bearer",
+ "ok": 21,
+ "failed": 0,
+ "statuses": {},
+ "salt": "uA60BVKdLgHHjod57AVaXQ==",
+ "iv": "rYCzImFEWtVJazsb",
+ "ct": "owitHmon/vNH9QpbCU3N77vCBxjbzEChCb6dVwVlwlqTh+5aw+oAibPXGpakKL5+VP4zbDkKxFoB2ZgyWFZdid+MVmTBrlk810TsHmuV/usGazW1mgm6FyWUOJ1D+U8XNoCgSaTitjdE821ReypKOHCa4bsGGVHOEHXgtY5emBlqwHr2vx4j/Qhin+PJ1sV9OvtPq3wzXIdaZFcUq8vXh8HgonJ2zegtGPWg1haP92JTqC5tNuDQQZsQlAPk3TKYASG/ezOx2A5pN9g+ES2ybrG+RLBQJx1TWHt84WW497fZQThAykoisEtxqOmJH8Rd+1pmcQUln2xg/CLkY9teuH0fsYenUOW3l+IPS24O7Ev6O9G5zbGMCOFD7gJljJK09keW2oj+eNv72j2EzTwM8k35G1zaKcCGfkILrj9vrUV1+m6I9FG+AA6ofw=="
 }
