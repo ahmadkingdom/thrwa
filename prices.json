@@ -1,0 +1,13 @@
+{
+ "v": 1,
+ "updatedAt": "2026-12-02T08:53:25.520Z",
+ "ok": 0,
+ "failed": 21,
+ "statuses": {
+  "quote:400": 21,
+  "summary:400": 21
+ },
+ "salt": "tsfeMsZJWjluxLbU5xm4Xw==",
+ "iv": "8Dy+FI2GZWWDQntZ",
+ "ct": "/6hKr5KIXgbIixAbHQFpNylzRXa6fhUPYsHZa1w9YpEoMFj2oUOCEaBYY8hhOI3MHLPH26YUMPFdG9Ru+/Cb240klV4="
+}
