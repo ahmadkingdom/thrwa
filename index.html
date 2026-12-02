@@ -1,0 +1,708 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ثروتي</title>
+<meta name="description" content="تطبيق شخصي لمتابعة الثروة والدخل والمصاريف وتوقعات المستقبل">
+<meta name="theme-color" content="#1F3864">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ثروتي">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{
+  --bg:#F4F6FA; --card:#FFFFFF; --ink:#1A2233; --muted:#6B7385; --line:#E3E7EF;
+  --navy:#1F3864; --navy2:#2C4C86; --gold:#C9A227; --gold-soft:#F6EDCF;
+  --pos:#1E7F4F; --neg:#B4372F; --pos-soft:#E3F2E9; --neg-soft:#F9E4E2;
+  --input:#F7F8FB; --shadow:0 1px 2px rgba(20,30,60,.06),0 4px 14px rgba(20,30,60,.06);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0E1320; --card:#161D2E; --ink:#E8ECF4; --muted:#9AA3B5; --line:#26304A;
+    --navy:#3A5EA8; --navy2:#4D73C2; --gold:#D9B443; --gold-soft:#3A3218;
+    --pos:#4CC48A; --neg:#F07A70; --pos-soft:#173527; --neg-soft:#3B1D1B;
+    --input:#1C2438; --shadow:none;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0E1320; --card:#161D2E; --ink:#E8ECF4; --muted:#9AA3B5; --line:#26304A;
+  --navy:#3A5EA8; --navy2:#4D73C2; --gold:#D9B443; --gold-soft:#3A3218;
+  --pos:#4CC48A; --neg:#F07A70; --pos-soft:#173527; --neg-soft:#3B1D1B;
+  --input:#1C2438; --shadow:none;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"SF Arabic","Segoe UI",Tahoma,Arial,sans-serif;font-size:16px;line-height:1.5}
+body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+button,input,select{font:inherit;color:inherit}
+.num{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;display:inline-block}
+[hidden]{display:none!important}
+
+/* ---------- lock ---------- */
+#lock{position:fixed;inset:0;background:linear-gradient(160deg,#1F3864,#14264A);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;z-index:50;padding:24px}
+#lock h1{margin:0;font-size:26px}
+#lock p{margin:0;opacity:.85;text-align:center;min-height:24px}
+.dots{display:flex;gap:14px;direction:ltr}
+.dots span{width:14px;height:14px;border-radius:50%;border:2px solid rgba(255,255,255,.8)}
+.dots span.on{background:#fff}
+.pad{display:grid;grid-template-columns:repeat(3,76px);gap:14px;direction:ltr;margin-top:8px}
+.pad button{height:76px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:#fff;font-size:28px}
+.pad button:active{background:rgba(255,255,255,.28)}
+.pad .ghost{background:transparent;font-size:16px}
+.shake{animation:sh .35s}
+@keyframes sh{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+.logo{width:64px;height:64px;border-radius:16px;background:var(--gold);display:grid;place-items:center;color:#1F3864;font-weight:800;font-size:30px}
+
+/* ---------- layout ---------- */
+header.top{position:sticky;top:0;z-index:10;background:var(--navy);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 16px 12px;display:flex;align-items:center;justify-content:space-between}
+header.top h2{margin:0;font-size:19px}
+header.top button{background:rgba(255,255,255,.14);border:0;color:#fff;border-radius:10px;padding:6px 12px;font-size:14px}
+main{max-width:720px;margin:0 auto;padding:14px 16px}
+nav.tabs{position:fixed;bottom:0;inset-inline:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom);z-index:10}
+nav.tabs button{background:none;border:0;padding:8px 2px 9px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11.5px;color:var(--muted)}
+nav.tabs button svg{width:24px;height:24px}
+nav.tabs button.on{color:var(--navy2)}
+@media (prefers-color-scheme: dark){nav.tabs button.on{color:var(--gold)}}
+
+.card{background:var(--card);border-radius:16px;box-shadow:var(--shadow);padding:16px;margin-bottom:14px;border:1px solid var(--line)}
+.card h3{margin:0 0 10px;font-size:16px;color:var(--navy2);display:flex;justify-content:space-between;align-items:center;gap:8px}
+@media (prefers-color-scheme: dark){.card h3{color:var(--gold)}}
+.hero{background:linear-gradient(150deg,var(--navy),var(--navy2));color:#fff;border:0}
+.hero .lbl{opacity:.8;font-size:14px}
+.hero .big{font-size:32px;font-weight:800;margin:2px 0}
+.hero .sub{font-size:13px;opacity:.85}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kpi{background:var(--input);border-radius:12px;padding:10px 12px}
+.kpi .l{font-size:12.5px;color:var(--muted)}
+.kpi .v{font-size:18px;font-weight:700}
+.row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);gap:10px}
+.row:last-child{border-bottom:0}
+.row .l{color:var(--ink)}
+.row .v{font-weight:600;white-space:nowrap}
+.row.total{font-weight:800;border-top:2px solid var(--gold);border-bottom:0;margin-top:4px}
+.pos{color:var(--pos)} .neg{color:var(--neg)} .muted{color:var(--muted);font-size:13px}
+.pill{display:inline-block;font-size:12px;padding:2px 8px;border-radius:20px;background:var(--gold-soft);color:var(--ink)}
+select.sel{width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--input);font-size:17px;font-weight:700}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:4px}
+.bar i{display:block;height:100%;background:var(--gold)}
+table.yt{width:100%;border-collapse:collapse;font-size:13.5px}
+table.yt th{background:var(--navy);color:#fff;font-weight:600;padding:7px 4px}
+table.yt td{white-space:nowrap;padding:7px 4px;border-bottom:1px solid var(--line);text-align:center}
+table.yt tr.ret td{background:var(--gold-soft)}
+table.yt tr.cur td{font-weight:800}
+.scroll{overflow-x:auto}
+
+/* ---------- forms ---------- */
+.f{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
+.f label{font-size:13px;color:var(--muted)}
+.f input,.f select{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--input);font-size:16px}
+.f input[type=number]{direction:ltr;text-align:right}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.item{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px;background:var(--card)}
+.item summary{list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;font-weight:600}
+.item summary::-webkit-details-marker{display:none}
+.item[open] summary{margin-bottom:10px}
+.item summary .v{font-weight:700}
+.btn{border:0;border-radius:12px;padding:11px 14px;background:var(--navy);color:#fff;font-weight:700;width:100%}
+.btn.sec{background:var(--input);color:var(--ink);border:1px solid var(--line)}
+.btn.gold{background:var(--gold);color:#1F3864}
+.btn.danger{background:var(--neg-soft);color:var(--neg)}
+.btn.sm{width:auto;padding:7px 12px;font-size:14px}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.toggle{display:flex;align-items:center;justify-content:space-between;padding:6px 0}
+.toggle input{width:48px;height:28px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px}
+.seg button{border:1px solid var(--line);background:var(--input);border-radius:10px;padding:9px 4px;font-size:14px}
+.seg button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.note{font-size:13px;color:var(--muted);background:var(--input);border-radius:10px;padding:10px 12px;margin-bottom:12px}
+.warn{background:var(--gold-soft);color:var(--ink)}
+.toast{position:fixed;bottom:calc(90px + env(safe-area-inset-bottom));inset-inline:16px;background:#1A2233;color:#fff;padding:12px 14px;border-radius:12px;text-align:center;z-index:60;opacity:0;transition:opacity .25s;pointer-events:none}
+.toast.on{opacity:.95}
+.chart svg{width:100%;height:auto;display:block}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-top:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:5px;vertical-align:middle}
+.welcome{max-width:520px;margin:40px auto;padding:0 16px}
+</style>
+</head>
+<body>
+
+<!-- ================= LOCK SCREEN ================= -->
+<div id="lock">
+  <div class="logo">ث</div>
+  <h1>ثروتي</h1>
+  <p id="lockMsg">أدخل الرمز السري</p>
+  <div class="dots" id="dots"></div>
+  <div class="pad" id="pad"></div>
+</div>
+
+<!-- ================= WELCOME (first data) ================= -->
+<div id="welcome" hidden>
+  <div class="welcome">
+    <div class="card">
+      <h3>مرحباً بك 👋</h3>
+      <p>تم إنشاء الرمز السري. اختر طريقة البدء:</p>
+      <div class="f">
+        <button class="btn gold" id="wImport">استيراد ملف بياناتي (.json)</button>
+      </div>
+      <div class="f">
+        <button class="btn sec" id="wBlank">البدء ببيانات فارغة</button>
+      </div>
+      <p class="muted">ملف البيانات يُستورد مرة واحدة فقط ثم يُحفظ مشفّراً داخل جهازك. بعد الاستيراد احذف الملف من الجهاز.</p>
+    </div>
+  </div>
+</div>
+<input type="file" id="fileIn" accept=".json,application/json" hidden>
+
+<!-- ================= APP ================= -->
+<div id="app" hidden>
+  <header class="top">
+    <h2 id="title">الرئيسية</h2>
+    <button id="lockBtn" aria-label="قفل">🔒 قفل</button>
+  </header>
+  <main id="view"></main>
+  <nav class="tabs" id="tabs"></nav>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+// =====================================================================
+// ENGINE START  (pure functions — no DOM)
+// =====================================================================
+const AR_MONTHS=["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
+function ymOf(s){ if(!s) return null; const p=String(s).split("-"); const y=+p[0], m=+p[1]; if(!y||!m) return null; return y*12+m-1; }
+function ymStr(n){ const y=Math.floor(n/12), m=n%12+1; return y+"-"+String(m).padStart(2,"0"); }
+function ymLabel(n){ return AR_MONTHS[n%12]+" "+Math.floor(n/12); }
+const N=v=>{ const x=parseFloat(v); return isFinite(x)?x:0; };
+const P=v=>N(v)/100;
+
+function stockTotal(st){ return st.stocks.reduce((a,s)=>a+N(s.qty)*N(s.price),0); }
+function stockCost(st){ return st.stocks.reduce((a,s)=>a+N(s.qty)*N(s.cost),0); }
+function acctSum(st,type){ return st.accounts.filter(a=>a.type===type).reduce((x,a)=>x+N(a.balance),0); }
+
+function occurs(ev,ym){
+  const s=ymOf(ev.month); if(s==null||ym<s) return false;
+  const u=ymOf(ev.until); if(u!=null&&ym>u) return false;
+  if(ev.kind==="asset"||!ev.repeat||ev.repeat==="once") return ym===s;
+  if(ev.repeat==="monthly") return true;
+  if(ev.repeat==="yearly") return (ym-s)%12===0;
+  return false;
+}
+
+function project(st){
+  const start=ymOf(st.start), end=(Math.floor(start/12)+19)*12+11;
+  const S=st.salary, R=st.retirement, D=st.dividends, RT=st.rates;
+  const g0=N(S.gross), ded=N(S.deduction), raise=P(S.raisePct), fr=ymOf(S.firstRaise);
+  const ret=ymOf(R.month);
+  const gross=ym=>{ if(ret!=null&&ym>=ret) return 0; return fr!=null&&ym>=fr? g0*Math.pow(1+raise,Math.floor(ym/12)-Math.floor(fr/12)+1) : g0; };
+  const grossRaw=ym=> fr!=null&&ym>=fr? g0*Math.pow(1+raise,Math.floor(ym/12)-Math.floor(fr/12)+1) : g0;
+  const sukPrincipal=acctSum(st,"sukuk");
+  const sched=st.sukukSchedule.map(x=>({ym:ymOf(x.month),amt:N(x.amount)})).filter(x=>x.ym!=null);
+  const schedTot=sched.reduce((a,x)=>a+x.amt,0);
+  const ratio=schedTot>0?sukPrincipal/schedTot:0;
+  const nonInt=acctSum(st,"cash");
+  const openCash=acctSum(st,"deposit")+acctSum(st,"cash")+N(st.openingAdjust);
+  const stk=stockTotal(st);
+  const otherDivs=st.stocks.filter(s=>N(s.dps)>0&&s.divMonth);
+  const dr=Math.pow(1+P(RT.deposit),1/12)-1, poolR=Math.pow(1+P(D.reinvestRate),1/12)-1;
+  const infl=P(RT.inflation), sg=P(RT.stockGrowth);
+  const startY=Math.floor(start/12);
+  const rows=[]; let cash=openCash, pool=0;
+  // loan payments by month for liabilities
+  const loanAt=ym=>st.monthlyExpenses.filter(e=>e.end&&ymOf(e.end)>=ym).reduce((a,e)=>a+N(e.amount),0);
+  const keep=!!R.keepAllowances;
+  for(let ym=start; ym<=end; ym++){
+    const m=ym%12+1, y=Math.floor(ym/12), isRet=ret!=null&&ym>=ret;
+    const fi=Math.pow(1+infl,Math.max(0,y-startY));
+    const r={ym};
+    r.grossSalary=gross(ym);
+    r.salary=(isRet? N(R.pension)*Math.pow(1+P(R.pensionGrowth),Math.max(0,y-Math.floor(ret/12))) : r.grossSalary-ded)+N(S.otherMonthly);
+    const works=!isRet||keep;
+    r.bonus=(works&&m===1)? P(S.bonusPct)*grossRaw(ym-1) : 0;
+    r.allow=works? (m===N(S.ticketsMonth)?N(S.tickets):0)+(m===N(S.educationMonth)?N(S.education):0) : 0;
+    r.div=(m%3===0? N(D.quarterly)*Math.pow(1+P(D.growth),Math.max(0,y-startY)):0)
+          +otherDivs.filter(s=>N(s.divMonth)===m).reduce((a,s)=>a+N(s.qty)*N(s.dps),0);
+    const rec=sched.filter(x=>x.ym===ym).reduce((a,x)=>a+x.amt,0);
+    r.ret=Math.max(0,cash-nonInt)*dr + rec*(1-ratio);
+    r.evIn=0; r.evOut=0; r.evAsset=0;
+    for(const ev of st.events){ if(!occurs(ev,ym)) continue;
+      if(ev.kind==="income") r.evIn+=N(ev.amount); else if(ev.kind==="expense") r.evOut+=N(ev.amount); else if(ev.kind==="asset") r.evAsset+=N(ev.amount); }
+    r.income=r.salary+r.bonus+r.allow+r.div+r.ret+r.evIn;
+    r.living=st.monthlyExpenses.filter(e=>!e.end).reduce((a,e)=>a+N(e.amount),0)*fi;
+    r.loan=loanAt(ym);
+    r.annual=(st.annualExpenses.filter(e=>N(e.month)===m).reduce((a,e)=>a+N(e.amount),0)
+             +st.annualExpenses.filter(e=>!N(e.month)).reduce((a,e)=>a+N(e.amount),0)/12)*fi;
+    r.zakat=m===N(RT.zakatMonth)? P(RT.zakat)*Math.max(0,cash) : 0;
+    r.expense=r.living+r.loan+r.annual+r.zakat+r.evOut;
+    r.net=r.income-r.expense;
+    r.sale=st.assets.filter(a=>ymOf(a.sell)===ym).reduce((x,a)=>x+N(a.sellPrice),0);
+    r.buy=st.assets.filter(a=>a.buy&&ymOf(a.buy)===ym&&ymOf(a.buy)>start-1).reduce((x,a)=>x+N(a.value)*(1+P(a.costPct)),0)+r.evAsset;
+    const reinv=D.reinvest? r.div:0;
+    pool=D.reinvest? pool*(1+poolR)+r.div : 0;
+    cash=cash+r.net+r.sale-r.buy-reinv+rec*ratio;
+    r.pool=pool; r.cash=cash;
+    r.sukuk=sched.filter(x=>x.ym>ym).reduce((a,x)=>a+x.amt,0)*ratio;
+    r.stocks=stk*Math.pow(1+sg,(ym-start)/12);
+    let prop=0;
+    for(const a of st.assets){
+      const b=ymOf(a.buy), s=ymOf(a.sell);
+      if(b!=null&&b>ym) continue; if(s!=null&&s<=ym) continue;
+      const base=(b!=null&&b>start)?b:start;
+      prop+=N(a.value)*Math.pow(1+P(a.growth),(ym-base)/12);
+    }
+    for(const ev of st.events){ if(ev.kind!=="asset") continue; const b=ymOf(ev.month); if(b==null||b>ym) continue;
+      prop+=N(ev.amount)*Math.pow(1+P(ev.growth),(ym-b)/12); }
+    r.prop=prop;
+    rows.push(r);
+  }
+  // liabilities = remaining loan payments after month
+  let rem=0; for(let i=rows.length-1;i>=0;i--){ rows[i].liab=rem; rem+=rows[i].loan; }
+  for(const r of rows) r.worth=r.cash+r.pool+r.sukuk+r.stocks+r.prop-r.liab;
+  const today={cash:openCash, sukuk:sukPrincipal, stocks:stk, pool:0,
+    prop:st.assets.filter(a=>!a.buy||ymOf(a.buy)<start).reduce((x,a)=>x+N(a.value),0), liab:rem};
+  today.worth=today.cash+today.sukuk+today.stocks+today.pool+today.prop-today.liab;
+  return {rows,today,start,end};
+}
+// =====================================================================
+// ENGINE END
+// =====================================================================
+
+// ---------------- formatting ----------------
+const fmt=v=>(Math.round(v)||0).toLocaleString("en-US");
+const mil=v=>(v/1e6).toFixed(Math.abs(v)>=1e8?1:2);
+const fmtM=v=>{ const a=Math.abs(v); if(a>=1e6) return `<span class="num">${mil(v)}</span> مليون`; if(a>=1e3) return `<span class="num">${(v/1e3).toFixed(0)}</span> ألف`; return `<span class="num">${fmt(v)}</span>`; };
+const H=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const money=(v,cls="")=>`<span class="num ${cls}">${fmt(v)}</span>`;
+
+// ---------------- blank template ----------------
+function blankState(){
+  const d=new Date(); const cur=d.getFullYear()*12+d.getMonth();
+  return {version:1, asOf:d.toISOString().slice(0,10), start:ymStr(cur), openingAdjust:0, salaryDay:27,
+    salary:{gross:0,deduction:0,raisePct:0,firstRaise:"",bonusPct:0,tickets:0,ticketsMonth:1,education:0,educationMonth:9,otherMonthly:0},
+    retirement:{month:"",pension:0,pensionGrowth:0,keepAllowances:false},
+    dividends:{quarterly:0,growth:0,reinvest:true,reinvestRate:4},
+    rates:{deposit:0,stockGrowth:0,inflation:0,zakat:2.5,zakatMonth:2},
+    accounts:[], sukukSchedule:[], stocks:[], monthlyExpenses:[], annualExpenses:[], assets:[], events:[],
+    ui:{sel:null}};
+}
+function normalize(s){
+  const b=blankState();
+  for(const k of Object.keys(b)) if(s[k]===undefined) s[k]=b[k];
+  for(const k of ["salary","retirement","dividends","rates","ui"]) s[k]=Object.assign({},b[k],s[k]);
+  return s;
+}
+
+// =====================================================================
+// CRYPTO + STORAGE
+// =====================================================================
+const LS_KEY="thrwa.vault.v1";
+const enc=new TextEncoder(), dec=new TextDecoder();
+const b64=u=>btoa(String.fromCharCode(...new Uint8Array(u)));
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function deriveKey(pin,salt){
+  const base=await crypto.subtle.importKey("raw",enc.encode(pin),"PBKDF2",false,["deriveKey"]);
+  return crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:250000,hash:"SHA-256"},base,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+}
+async function sealWith(key,salt,obj){
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,enc.encode(JSON.stringify(obj)));
+  return {v:1,salt:b64(salt),iv:b64(iv),ct:b64(ct)};
+}
+async function openWith(pin,box){
+  const key=await deriveKey(pin,unb64(box.salt));
+  const pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:unb64(box.iv)},key,unb64(box.ct));
+  return {key,obj:JSON.parse(dec.decode(pt))};
+}
+function readVault(){ try{ const s=localStorage.getItem(LS_KEY); return s?JSON.parse(s):null; }catch(e){ return null; } }
+function writeVault(box){ try{ localStorage.setItem(LS_KEY,JSON.stringify(box)); return true; }catch(e){ toast("تعذّر الحفظ على الجهاز"); return false; } }
+
+let KEY=null, SALT=null, ST=null, saveT=null, MODEL=null;
+function scheduleSave(){ MODEL=null; clearTimeout(saveT); saveT=setTimeout(saveNow,400); }
+async function saveNow(){ if(!KEY||!ST) return; writeVault(await sealWith(KEY,SALT,ST)); }
+function model(){ if(!MODEL) MODEL=project(ST); return MODEL; }
+
+// =====================================================================
+// LOCK SCREEN
+// =====================================================================
+const lockEl=document.getElementById("lock"), dotsEl=document.getElementById("dots"), padEl=document.getElementById("pad"), lockMsg=document.getElementById("lockMsg");
+let pin="", pinMode="unlock", firstPin="", PIN_LEN=6, busy=false, hiddenAt=0;
+function drawDots(){ dotsEl.innerHTML=Array.from({length:PIN_LEN},(_,i)=>`<span class="${i<pin.length?"on":""}"></span>`).join(""); }
+function drawPad(){
+  const keys=["1","2","3","4","5","6","7","8","9","","0","⌫"];
+  padEl.innerHTML=keys.map(k=>k===""?`<span></span>`:`<button type="button" class="${k==="⌫"?"ghost":""}" data-k="${k}">${k}</button>`).join("");
+}
+padEl.addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b||busy) return; const k=b.dataset.k;
+  if(k==="⌫"){ pin=pin.slice(0,-1); drawDots(); return; }
+  if(pin.length<PIN_LEN){ pin+=k; drawDots(); if(pin.length===PIN_LEN) setTimeout(onPin,120); } });
+function shake(msg){ lockMsg.textContent=msg; dotsEl.classList.remove("shake"); void dotsEl.offsetWidth; dotsEl.classList.add("shake"); pin=""; drawDots(); }
+async function onPin(){
+  busy=true;
+  try{
+    if(pinMode==="create"){ firstPin=pin; pin=""; pinMode="confirm"; lockMsg.textContent="أعد إدخال الرمز للتأكيد"; drawDots(); }
+    else if(pinMode==="confirm"){
+      if(pin!==firstPin){ pinMode="create"; shake("الرمزان غير متطابقين — أنشئ رمزاً جديداً"); }
+      else { SALT=crypto.getRandomValues(new Uint8Array(16)); KEY=await deriveKey(pin,SALT); pin="";
+        if(ST){ await saveNow(); hideLock(); toast("تم تغيير الرمز السري"); } else { hideLock(); showWelcome(); } }
+    }
+    else if(pinMode==="unlock"){
+      lockMsg.textContent="جارٍ الفتح…";
+      try{ const box=readVault(); const r=await openWith(pin,box); KEY=r.key; SALT=unb64(box.salt); ST=normalize(r.obj); pin=""; MODEL=null; hideLock(); showApp(); }
+      catch(e){ shake("رمز غير صحيح"); }
+    }
+    else if(pinMode==="importPin"){
+      try{ const r=await openWith(pin,pendingImport); ST=normalize(r.obj); pendingImport=null; pin=""; await saveNow(); MODEL=null; hideLock(); showApp(); toast("تم استيراد النسخة الاحتياطية"); }
+      catch(e){ shake("الرمز لا يطابق هذه النسخة"); }
+    }
+  } finally { busy=false; }
+}
+function showLock(mode,msg){ pinMode=mode; pin=""; lockMsg.textContent=msg; drawPad(); drawDots(); lockEl.hidden=false; }
+function hideLock(){ lockEl.hidden=true; }
+function lockNow(){ saveNow(); KEY=null; ST=null; MODEL=null; document.getElementById("app").hidden=true; showLock("unlock","أدخل الرمز السري"); }
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden){ hiddenAt=Date.now(); saveNow(); }
+  else if(KEY&&ST&&Date.now()-hiddenAt>60000) lockNow();
+});
+
+// =====================================================================
+// WELCOME / IMPORT / EXPORT
+// =====================================================================
+const fileIn=document.getElementById("fileIn"); let pendingImport=null, importFromWelcome=false;
+function showWelcome(){ document.getElementById("welcome").hidden=false; }
+document.getElementById("wBlank").onclick=async()=>{ ST=blankState(); await saveNow(); document.getElementById("welcome").hidden=true; showApp(); };
+document.getElementById("wImport").onclick=()=>{ importFromWelcome=true; fileIn.click(); };
+fileIn.onchange=async()=>{
+  const f=fileIn.files[0]; fileIn.value=""; if(!f) return;
+  let obj; try{ obj=JSON.parse(await f.text()); }catch(e){ toast("الملف غير صالح"); return; }
+  if(obj&&obj.ct&&obj.iv&&obj.salt){ pendingImport=obj; document.getElementById("welcome").hidden=true; document.getElementById("app").hidden=true;
+    showLock("importPin","أدخل الرمز السري الذي شُفّرت به النسخة"); return; }
+  if(!obj||!obj.salary||!obj.accounts){ toast("الملف لا يحتوي على بيانات التطبيق"); return; }
+  if(!importFromWelcome && !confirm("سيتم استبدال كل البيانات الحالية بمحتوى الملف. متابعة؟")) return;
+  ST=normalize(obj); MODEL=null; await saveNow(); document.getElementById("welcome").hidden=true; showApp(); toast("تم استيراد البيانات وحفظها مشفّرة");
+};
+async function exportBackup(encrypted){
+  const data=encrypted? await sealWith(KEY,SALT,ST) : ST;
+  const name=`ثروتي-نسخة-${new Date().toISOString().slice(0,10)}${encrypted?"-مشفرة":""}.json`;
+  const blob=new Blob([JSON.stringify(data,null,encrypted?0:1)],{type:"application/json"});
+  const file=new File([blob],name,{type:"application/json"});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){ try{ await navigator.share({files:[file],title:name}); return; }catch(e){ if(e.name==="AbortError") return; } }
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+}
+
+// =====================================================================
+// APP SHELL
+// =====================================================================
+const ICONS={
+ home:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
+ bal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/></svg>',
+ flow:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3"/></svg>',
+ ev:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18M12 13v5M9.5 15.5h5"/></svg>',
+ set:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>'};
+const TABS=[["home","الرئيسية"],["bal","الأرصدة"],["flow","الدخل والمصاريف"],["ev","أحداث"],["set","الإعدادات"]];
+let TAB="home";
+function showApp(){
+  document.getElementById("app").hidden=false;
+  const t=document.getElementById("tabs");
+  t.innerHTML=TABS.map(([k,l])=>`<button data-t="${k}" class="${k===TAB?"on":""}">${ICONS[k]}<span>${l}</span></button>`).join("");
+  t.onclick=e=>{ const b=e.target.closest("button"); if(!b) return; go(b.dataset.t); };
+  go(TAB);
+  if(navigator.storage&&navigator.storage.persist) navigator.storage.persist().catch(()=>{});
+}
+document.getElementById("lockBtn").onclick=lockNow;
+function go(t){ TAB=t; document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===t));
+  document.getElementById("title").textContent=TABS.find(x=>x[0]===t)[1];
+  ({home:renderHome,bal:renderBal,flow:renderFlow,ev:renderEvents,set:renderSettings})[t](); window.scrollTo(0,0); }
+let toastT; function toast(m){ const el=document.getElementById("toast"); el.textContent=m; el.classList.add("on"); clearTimeout(toastT); toastT=setTimeout(()=>el.classList.remove("on"),2200); }
+
+// ---------------- generic binding ----------------
+function getP(path){ return path.split(".").reduce((o,k)=>o==null?undefined:o[k],ST); }
+function setP(path,v){ const ks=path.split("."); let o=ST; for(let i=0;i<ks.length-1;i++) o=o[ks[i]]; o[ks.at(-1)]=v; }
+const V=document.getElementById("view");
+V.addEventListener("input",e=>{ const el=e.target, p=el.dataset.p; if(!p) return;
+  let v=el.type==="checkbox"?el.checked: el.dataset.n!==undefined? (el.value===""?"":parseFloat(el.value)) : el.value;
+  if(el.dataset.n!==undefined&&el.value!==""&&!isFinite(v)) return;
+  setP(p,v); scheduleSave();
+  const s=el.closest("details")?.querySelector("summary .v"); if(s&&el.dataset.sum) s.innerHTML=el.dataset.sum==="money"?money(N(v)):H(v);
+  const s2=el.closest("details")?.querySelector("summary .t"); if(s2&&el.dataset.title!==undefined) s2.textContent=v||"بدون اسم";
+});
+V.addEventListener("change",e=>{ if(e.target.dataset.rerender!==undefined) go(TAB); });
+V.addEventListener("click",e=>{ const b=e.target.closest("[data-act]"); if(!b) return; ACTIONS[b.dataset.act](b.dataset); });
+function inp(label,path,{type="number",step="any",sum,title,opts,rerender,hint}={}){
+  const v=getP(path);
+  let ctl;
+  if(type==="select") ctl=`<select data-p="${path}" ${rerender?"data-rerender":""}>${opts.map(([k,l])=>`<option value="${k}" ${String(v)===String(k)?"selected":""}>${l}</option>`).join("")}</select>`;
+  else if(type==="number") ctl=`<input type="number" inputmode="decimal" step="${step}" data-n data-p="${path}" value="${v===""||v==null?"":v}" ${sum?`data-sum="${sum}"`:""}>`;
+  else ctl=`<input type="${type}" data-p="${path}" value="${H(v??"")}" ${title!==undefined?"data-title":""} ${rerender?"data-rerender":""}>`;
+  return `<div class="f"><label>${label}</label>${ctl}${hint?`<span class="muted">${hint}</span>`:""}</div>`;
+}
+function selNum(label,path,opts){ // numeric select (month numbers)
+  const v=N(getP(path));
+  return `<div class="f"><label>${label}</label><select data-n data-p="${path}">${opts.map(([k,l])=>`<option value="${k}" ${v===k?"selected":""}>${l}</option>`).join("")}</select></div>`;
+}
+const MONTH_OPTS=AR_MONTHS.map((m,i)=>[i+1,m]);
+function tog(label,path){ return `<label class="toggle"><span>${label}</span><input type="checkbox" data-p="${path}" ${getP(path)?"checked":""} data-rerender></label>`; }
+const uid=()=>Math.random().toString(36).slice(2,9);
+
+const ACTIONS={
+  add(d){ const list=getP(d.list); list.push(JSON.parse(d.tpl)); scheduleSave(); go(TAB); setTimeout(()=>{ const all=V.querySelectorAll(`details[data-list="${d.list}"]`); const last=all[all.length-1]; if(last){ last.open=true; last.scrollIntoView({behavior:"smooth",block:"center"}); } },50); },
+  del(d){ if(!confirm("حذف هذا البند؟")) return; getP(d.list).splice(+d.i,1); scheduleSave(); go(TAB); },
+  sel(d){ ST.ui.sel=+d.ym; scheduleSave(); go("home"); },
+  stamp(){ const d=new Date(); ST.asOf=d.toISOString().slice(0,10); let cur=d.getFullYear()*12+d.getMonth(); if(d.getDate()>=N(ST.salaryDay||27)) cur+=1;
+    ST.start=ymStr(cur); ST.openingAdjust=0; scheduleSave(); go(TAB); toast("تم: بداية الحساب "+ymLabel(cur)); },
+  exp(){ exportBackup(true); }, expPlain(){ if(confirm("النسخة غير المشفّرة يمكن لأي شخص قراءتها. متابعة؟")) exportBackup(false); },
+  imp(){ importFromWelcome=false; fileIn.click(); },
+  pin(){ showLock("create","أدخل الرمز السري الجديد (6 أرقام)"); },
+  wipe(){ if(!confirm("سيتم حذف كل البيانات من هذا الجهاز نهائياً. هل أخذت نسخة احتياطية؟")) return; if(!confirm("تأكيد نهائي: حذف كل شيء؟")) return;
+    localStorage.removeItem(LS_KEY); location.reload(); },
+  theme(d){ document.documentElement.dataset.theme=d.v; try{ localStorage.setItem("thrwa.theme",d.v); }catch(e){} go(TAB); }
+};
+function addBtn(list,tpl,label){ return `<button class="btn sec" data-act="add" data-list="${list}" data-tpl='${H(JSON.stringify(tpl))}'>+ ${label}</button>`; }
+function delBtn(list,i){ return `<button class="btn danger sm" data-act="del" data-list="${list}" data-i="${i}">حذف</button>`; }
+
+// =====================================================================
+// VIEW: HOME
+// =====================================================================
+function renderHome(){
+  const M=model(), rows=M.rows, T=M.today;
+  if(!rows.length){ V.innerHTML=`<div class="card">أدخل بياناتك من صفحة الإعدادات.</div>`; return; }
+  let sel=ST.ui.sel; if(sel==null||sel<M.start||sel>M.end) sel=Math.min(M.end,Math.floor(M.start/12)*12+12*4+11);
+  const idx=sel-M.start, R=rows[idx];
+  const upto=rows.slice(0,idx+1), sum=k=>upto.reduce((a,r)=>a+r[k],0);
+  const ret=ymOf(ST.retirement.month);
+  const years=((sel-M.start+1)/12);
+  const opts=rows.map(r=>`<option value="${r.ym}" ${r.ym===sel?"selected":""}>${ymLabel(r.ym)}</option>`).join("");
+  const comp=[["النقد","cash"],["الودائع/التوزيعات المعاد استثمارها","pool"],["الصكوك","sukuk"],["الأسهم","stocks"],["العقارات والسيارات","prop"]];
+  const tot=comp.reduce((a,[,k])=>a+Math.max(0,R[k]),0)||1;
+  const inc=[["صافي الراتب / التقاعد","salary"],["المكافآت السنوية","bonus"],["البدلات","allow"],["توزيعات الأسهم","div"],["عائد الودائع والصكوك","ret"],["دخل إضافي (أحداث)","evIn"]];
+  const exp=[["المصاريف المعيشية","living"],["أقساط القروض","loan"],["المصاريف السنوية","annual"],["الزكاة","zakat"],["مصاريف إضافية (أحداث)","evOut"]];
+  const I=sum("income"), E=sum("expense");
+  const stale=ymOf(ST.start)< (new Date().getFullYear()*12+new Date().getMonth());
+  V.innerHTML=`
+  ${stale?`<div class="note warn">الأرصدة مسجلة بتاريخ ${H(ST.asOf)}. حدّثها من صفحة <b>الأرصدة</b> للحصول على أدق نتيجة.</div>`:""}
+  <div class="card hero">
+    <div class="lbl">صافي ثروتك اليوم</div>
+    <div class="big num">${fmt(T.worth)}</div>
+    <div class="sub">ريال سعودي · حسب أرصدة ${H(ST.asOf)}</div>
+  </div>
+
+  <div class="card">
+    <h3>ثروتك المتوقعة في</h3>
+    <select class="sel" id="selDate">${opts}</select>
+    <div style="margin-top:14px" class="kpis">
+      <div class="kpi" style="grid-column:1/-1;background:var(--gold-soft)"><div class="l">صافي الثروة المتوقعة</div><div class="v num" style="font-size:26px">${fmt(R.worth)}</div>
+        <div class="muted">الزيادة عن اليوم: <span class="num ${R.worth-T.worth>=0?"pos":"neg"}">${fmt(R.worth-T.worth)}</span> · بعد ${years.toFixed(1)} سنة</div></div>
+      <div class="kpi"><div class="l">إجمالي الدخل حتى التاريخ</div><div class="v">${fmtM(I)}</div></div>
+      <div class="kpi"><div class="l">إجمالي المصاريف</div><div class="v">${fmtM(E)}</div></div>
+      <div class="kpi"><div class="l">صافي الادخار</div><div class="v pos">${fmtM(I-E)}</div></div>
+      <div class="kpi"><div class="l">متوسط الادخار الشهري</div><div class="v num">${fmt((I-E)/(idx+1))}</div></div>
+    </div>
+  </div>
+
+  <div class="card"><h3>نمو صافي الثروة <span class="pill">${ret!=null?"التقاعد "+ymLabel(ret):""}</span></h3><div class="chart">${chart(rows,sel,ret)}</div>
+    <div class="legend"><span><i style="background:var(--navy2)"></i>صافي الثروة نهاية كل سنة (مليون)</span><span><i style="background:var(--gold)"></i>التاريخ المختار</span></div></div>
+
+  <div class="card"><h3>مكوّنات الثروة في ${ymLabel(sel)}</h3>
+    ${comp.map(([l,k])=>`<div class="row" style="display:block"><div style="display:flex;justify-content:space-between"><span>${l}</span>${money(R[k])}</div><div class="bar"><i style="width:${(Math.max(0,R[k])/tot*100).toFixed(1)}%"></i></div></div>`).join("")}
+    <div class="row"><span class="l">(−) الالتزامات المتبقية (أقساط)</span>${money(-R.liab,"neg")}</div>
+    <div class="row total"><span>صافي الثروة</span>${money(R.worth)}</div>
+  </div>
+
+  <div class="card"><h3>مصادر الدخل حتى ${ymLabel(sel)}</h3>
+    ${inc.filter(([,k])=>sum(k)).map(([l,k])=>`<div class="row"><span class="l">${l}</span><span class="v">${money(sum(k))} <span class="muted">${(sum(k)/I*100).toFixed(0)}%</span></span></div>`).join("")}
+    <div class="row total"><span>الإجمالي</span>${money(I)}</div></div>
+
+  <div class="card"><h3>المصاريف حتى ${ymLabel(sel)}</h3>
+    ${exp.filter(([,k])=>sum(k)).map(([l,k])=>`<div class="row"><span class="l">${l}</span><span class="v">${money(sum(k))} <span class="muted">${(sum(k)/E*100).toFixed(0)}%</span></span></div>`).join("")}
+    <div class="row"><span class="l">شراء أصول (صافي بعد البيع)</span>${money(sum("buy")-sum("sale"))}</div>
+    <div class="row total"><span>الإجمالي (بدون الأصول)</span>${money(E)}</div></div>
+
+  <div class="card"><h3>الملخص السنوي</h3><div class="scroll"><table class="yt"><thead><tr><th>السنة</th><th>الدخل</th><th>المصاريف</th><th>الادخار</th><th>الثروة</th></tr></thead><tbody>
+    ${yearly(rows).map(y=>`<tr class="${ret!=null&&y.y===Math.floor(ret/12)?"ret":""} ${y.y===Math.floor(sel/12)?"cur":""}"><td>${y.y}</td><td><span class="num">${mil(y.inc)}</span></td><td><span class="num">${mil(y.exp)}</span></td><td><span class="num">${mil(y.inc-y.exp)}</span></td><td><b class="num">${mil(y.worth)}</b></td></tr>`).join("")}
+  </tbody></table></div><p class="muted">المبالغ بالمليون ريال. السطر الملوّن = سنة التقاعد.</p></div>`;
+  document.getElementById("selDate").onchange=e=>ACTIONS.sel({ym:e.target.value});
+}
+function yearly(rows){ const m=new Map(); for(const r of rows){ const y=Math.floor(r.ym/12); if(!m.has(y)) m.set(y,{y,inc:0,exp:0,worth:0}); const o=m.get(y); o.inc+=r.income; o.exp+=r.expense; o.worth=r.worth; } return [...m.values()]; }
+function chart(rows,sel,ret){
+  const pts=rows.filter(r=>r.ym%12===11||r.ym===rows[0].ym); const W=640,Hh=240,pl=8,pr=58,pt=14,pb=26;
+  const max=Math.max(...pts.map(p=>p.worth))*1.05, min=Math.min(0,...pts.map(p=>p.worth));
+  const x0=rows[0].ym, x1=rows.at(-1).ym;
+  const X=ym=>pl+(W-pl-pr)*(ym-x0)/(x1-x0||1), Y=v=>pt+(Hh-pt-pb)*(1-(v-min)/(max-min||1));
+  const line=pts.map((p,i)=>(i?"L":"M")+X(p.ym).toFixed(1)+","+Y(p.worth).toFixed(1)).join("");
+  const area=line+`L${X(pts.at(-1).ym)},${Y(min)}L${X(pts[0].ym)},${Y(min)}Z`;
+  const grid=[0,.25,.5,.75,1].map(f=>{ const v=min+(max-min)*f; return `<line x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${W-pr+6}" y="${Y(v)+4}" font-size="12" fill="var(--muted)">${mil(v)}</text>`; }).join("");
+  const yrs=pts.filter((p,i)=>i%4===0||i===pts.length-1).map(p=>`<text x="${X(p.ym)}" y="${Hh-6}" font-size="12" text-anchor="middle" fill="var(--muted)">${Math.floor(p.ym/12)}</text>`).join("");
+  const sr=rows[sel-x0];
+  const retL=ret!=null&&ret>=x0&&ret<=x1?`<line x1="${X(ret)}" x2="${X(ret)}" y1="${pt}" y2="${Hh-pb}" stroke="var(--gold)" stroke-dasharray="4 4"/><text x="${X(ret)-4}" y="${pt+12}" font-size="12" text-anchor="end" fill="var(--muted)">التقاعد</text>`:"";
+  return `<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="نمو صافي الثروة"><g direction="ltr">${grid}${yrs}
+   <path d="${area}" fill="var(--navy2)" opacity=".12"/><path d="${line}" fill="none" stroke="var(--navy2)" stroke-width="3" stroke-linejoin="round"/>
+   ${retL}${sr?`<circle cx="${X(sr.ym)}" cy="${Y(sr.worth)}" r="7" fill="var(--gold)" stroke="var(--card)" stroke-width="3"/>`:""}</g></svg>`;
+}
+
+// =====================================================================
+// VIEW: BALANCES (accounts, stocks, sukuk, assets)
+// =====================================================================
+const ACCT_TYPES=[["deposit","ودائع بعائد"],["cash","نقد بدون عائد"],["sukuk","صكوك"]];
+function renderBal(){
+  const M=model(), T=M.today, st=stockTotal(ST), sc=stockCost(ST);
+  V.innerHTML=`
+  <div class="card"><h3>تحديث الأرصدة</h3>
+    <div class="note">الأرصدة مسجّلة بتاريخ <b>${H(ST.asOf)}</b> · الحساب يبدأ من <b>${ymLabel(ymOf(ST.start))}</b>.<br>بعد تحديث الأرصدة اضغط الزر أدناه ليبدأ الحساب من الشهر الصحيح.</div>
+    <button class="btn gold" data-act="stamp">✓ حدّثت الأرصدة اليوم</button>
+    <div style="height:10px"></div>
+    ${inp("تسوية على النقد الافتتاحي (مثال: −58125 لقسط لم يُخصم بعد)","openingAdjust",{hint:"اجعلها 0 إن كانت الأرصدة شاملة كل شيء"})}
+  </div>
+
+  <div class="card"><h3>الحسابات البنكية ${money(acctSum(ST,"deposit")+acctSum(ST,"cash")+acctSum(ST,"sukuk"))}</h3>
+    ${ST.accounts.map((a,i)=>`<details class="item" data-list="accounts"><summary><span class="t">${H(a.name)||"بدون اسم"}</span><span class="v">${money(N(a.balance))}</span></summary>
+      ${inp("اسم الحساب",`accounts.${i}.name`,{type:"text",title:""})}
+      ${inp("الرصيد (ر.س)",`accounts.${i}.balance`,{sum:"money"})}
+      ${inp("التصنيف",`accounts.${i}.type`,{type:"select",opts:ACCT_TYPES,rerender:true})}
+      ${delBtn("accounts",i)}</details>`).join("")}
+    ${addBtn("accounts",{name:"حساب جديد",type:"cash",balance:0},"إضافة حساب")}
+    <p class="muted">العائد على الودائع: ${N(ST.rates.deposit)}% — يُعدّل من الإعدادات. فائض الادخار يُضاف إلى الودائع.</p>
+  </div>
+
+  <div class="card"><h3>محفظة الأسهم ${money(st)}</h3>
+    <div class="kpis" style="margin-bottom:12px"><div class="kpi"><div class="l">التكلفة</div><div class="v num">${fmt(sc)}</div></div>
+      <div class="kpi"><div class="l">الربح / الخسارة</div><div class="v num ${st-sc>=0?"pos":"neg"}">${fmt(st-sc)}</div></div></div>
+    ${ST.stocks.map((s,i)=>{ const v=N(s.qty)*N(s.price), pl=v-N(s.qty)*N(s.cost);
+      return `<details class="item" data-list="stocks"><summary><span class="t">${H(s.name)||"بدون اسم"}</span><span class="v">${money(v)} <small class="num ${pl>=0?"pos":"neg"}">${fmt(pl)}</small></span></summary>
+      <div class="grid2">${inp("الاسم",`stocks.${i}.name`,{type:"text",title:""})}${inp("الرمز",`stocks.${i}.symbol`,{type:"text"})}
+      ${inp("عدد الأسهم",`stocks.${i}.qty`,{rerender:true})}${inp("السعر الحالي",`stocks.${i}.price`,{rerender:true})}
+      ${inp("متوسط التكلفة",`stocks.${i}.cost`)}${inp("توزيع سنوي للسهم*",`stocks.${i}.dps`)}</div>
+      ${selNum("شهر التوزيع*",`stocks.${i}.divMonth`,[[0,"—"],...MONTH_OPTS])}
+      ${delBtn("stocks",i)}</details>`;}).join("")}
+    ${addBtn("stocks",{symbol:"",name:"سهم جديد",qty:0,cost:0,price:0,dps:0,divMonth:0},"إضافة سهم")}
+    <p class="muted">* للأسهم خارج مبلغ التوزيعات الربعي فقط (مثل جدوى)، حتى لا تتكرر. النمو السنوي للمحفظة: ${N(ST.rates.stockGrowth)}%.</p>
+  </div>
+
+  <div class="card"><h3>استحقاقات الصكوك</h3>
+    ${ST.sukukSchedule.map((s,i)=>`<details class="item" data-list="sukukSchedule"><summary><span>${s.month?ymLabel(ymOf(s.month)):"—"}</span><span class="v">${money(N(s.amount))}</span></summary>
+      <div class="grid2">${inp("شهر الاستحقاق",`sukukSchedule.${i}.month`,{type:"month",rerender:true})}${inp("المبلغ المستلم",`sukukSchedule.${i}.amount`,{sum:"money"})}</div>${delBtn("sukukSchedule",i)}</details>`).join("")}
+    ${addBtn("sukukSchedule",{month:"",amount:0},"إضافة دفعة")}
+    <p class="muted">أصل الصكوك = رصيد الحسابات المصنفة "صكوك" (${fmt(acctSum(ST,"sukuk"))}).</p>
+  </div>
+
+  <div class="card"><h3>الممتلكات ${money(T.prop)}</h3>
+    ${ST.assets.map((a,i)=>`<details class="item" data-list="assets"><summary><span class="t">${H(a.name)||"بدون اسم"}</span><span class="v">${money(N(a.value))}</span></summary>
+      ${inp("الاسم / الوصف",`assets.${i}.name`,{type:"text",title:""})}
+      <div class="grid2">${inp("القيمة الحالية / سعر الشراء",`assets.${i}.value`,{sum:"money"})}${inp("التغير السنوي %",`assets.${i}.growth`)}</div>
+      <div class="grid2">${inp("شهر الشراء (مستقبلي)",`assets.${i}.buy`,{type:"month"})}${inp("تكاليف الشراء %",`assets.${i}.costPct`)}</div>
+      <div class="grid2">${inp("شهر البيع المتوقع",`assets.${i}.sell`,{type:"month"})}${inp("سعر البيع",`assets.${i}.sellPrice`)}</div>
+      ${delBtn("assets",i)}</details>`).join("")}
+    ${addBtn("assets",{name:"أصل جديد",value:0,growth:0,buy:"",costPct:0,sell:"",sellPrice:0},"إضافة أصل")}
+    <p class="muted">اترك شهر الشراء فارغاً للأصول التي تملكها الآن. السيارات عادةً −15% سنوياً.</p>
+  </div>`;
+}
+
+// =====================================================================
+// VIEW: INCOME & EXPENSES
+// =====================================================================
+function renderFlow(){
+  const S=ST.salary, me=ST.monthlyExpenses, ae=ST.annualExpenses;
+  const mTot=me.reduce((a,e)=>a+N(e.amount),0), aTot=ae.reduce((a,e)=>a+N(e.amount),0);
+  const net=N(S.gross)-N(S.deduction);
+  V.innerHTML=`
+  <div class="card"><h3>الراتب والمكافأة</h3>
+    <div class="grid2">${inp("الراتب الإجمالي الشهري","salary.gross")}${inp("الاستقطاع الثابت","salary.deduction")}</div>
+    <p class="muted">صافي الراتب الحالي: <b class="num">${fmt(net)}</b></p>
+    <div class="grid2">${inp("الزيادة السنوية %","salary.raisePct")}${inp("شهر أول زيادة","salary.firstRaise",{type:"month"})}</div>
+    <div class="grid2">${inp("المكافأة (% من راتب ديسمبر)","salary.bonusPct")}${inp("دخل شهري آخر","salary.otherMonthly")}</div>
+    <div class="grid2">${inp("بدل التذاكر السنوي","salary.tickets")}${selNum("شهر بدل التذاكر","salary.ticketsMonth",MONTH_OPTS)}</div>
+    <div class="grid2">${inp("بدل التعليم السنوي","salary.education")}${selNum("شهر بدل التعليم","salary.educationMonth",MONTH_OPTS)}</div>
+  </div>
+
+  <div class="card"><h3>التوزيعات النقدية</h3>
+    <div class="grid2">${inp("التوزيعات كل ربع سنة","dividends.quarterly")}${inp("نمو التوزيعات السنوي %","dividends.growth")}</div>
+    ${tog("إعادة استثمار التوزيعات","dividends.reinvest")}
+    ${ST.dividends.reinvest?inp("عائد التوزيعات المعاد استثمارها %","dividends.reinvestRate"):""}
+  </div>
+
+  <div class="card"><h3>المصاريف الشهرية ${money(mTot)}</h3>
+    ${me.map((e,i)=>`<details class="item" data-list="monthlyExpenses"><summary><span class="t">${H(e.name)||"بدون اسم"}</span><span class="v">${money(N(e.amount))}</span></summary>
+      ${inp("البند",`monthlyExpenses.${i}.name`,{type:"text",title:""})}
+      <div class="grid2">${inp("المبلغ الشهري",`monthlyExpenses.${i}.amount`,{sum:"money"})}${inp("ينتهي في (للأقساط)",`monthlyExpenses.${i}.end`,{type:"month"})}</div>
+      ${delBtn("monthlyExpenses",i)}</details>`).join("")}
+    ${addBtn("monthlyExpenses",{name:"مصروف جديد",amount:0,end:""},"إضافة مصروف شهري")}
+    <p class="muted">البنود التي لها تاريخ انتهاء (مثل القرض) تتوقف تلقائياً وتُحسب كالتزام.</p>
+  </div>
+
+  <div class="card"><h3>المصاريف السنوية ${money(aTot)}</h3>
+    ${ae.map((e,i)=>`<details class="item" data-list="annualExpenses"><summary><span class="t">${H(e.name)||"بدون اسم"}</span><span class="v">${money(N(e.amount))}</span></summary>
+      ${inp("البند",`annualExpenses.${i}.name`,{type:"text",title:""})}
+      <div class="grid2">${inp("المبلغ السنوي",`annualExpenses.${i}.amount`,{sum:"money"})}${selNum("شهر الدفع",`annualExpenses.${i}.month`,[[0,"موزّع على الأشهر"],...MONTH_OPTS])}</div>
+      ${delBtn("annualExpenses",i)}</details>`).join("")}
+    ${addBtn("annualExpenses",{name:"مصروف سنوي جديد",amount:0,month:1},"إضافة مصروف سنوي")}
+    <p class="muted">الزكاة تُحسب تلقائياً (${N(ST.rates.zakat)}% من النقد في ${AR_MONTHS[N(ST.rates.zakatMonth)-1]||"—"}).</p>
+  </div>`;
+}
+
+// =====================================================================
+// VIEW: EVENTS (unplanned income / expense / asset purchase)
+// =====================================================================
+const EV_KIND={income:"دخل إضافي",expense:"مصروف غير مخطط",asset:"شراء أصل (سيارة/عقار)"};
+const REPEAT=[["once","مرة واحدة"],["monthly","شهرياً"],["yearly","سنوياً"]];
+function renderEvents(){
+  const evs=ST.events.map((e,i)=>({e,i})).sort((a,b)=>(ymOf(a.e.month)||0)-(ymOf(b.e.month)||0));
+  const d=new Date(), cur=ymStr(d.getFullYear()*12+d.getMonth());
+  V.innerHTML=`
+  <div class="note">أضف هنا أي مبلغ وارد جديد، أو مصروف غير مخطط، أو شراء أصل مثل سيارة. يؤثر فوراً على كل التوقعات.</div>
+  <div class="card"><h3>إضافة حدث جديد</h3>
+    <div class="seg">${Object.entries(EV_KIND).map(([k,l])=>`<button data-act="add" data-list="events" data-tpl='${H(JSON.stringify({id:uid(),kind:k,name:k==="asset"?"سيارة جديدة":l,amount:0,month:cur,repeat:"once",until:"",growth:k==="asset"?-15:0}))}'>${k==="income"?"➕ ":k==="expense"?"➖ ":"🚗 "}${l.split(" (")[0]}</button>`).join("")}</div>
+  </div>
+  <div class="card"><h3>الأحداث (${ST.events.length})</h3>
+    ${evs.length?"":`<p class="muted">لا توجد أحداث بعد.</p>`}
+    ${evs.map(({e,i})=>`<details class="item" data-list="events"><summary><span><span class="pill">${EV_KIND[e.kind].split(" (")[0]}</span> <span class="t">${H(e.name)||"بدون اسم"}</span></span><span class="v ${e.kind==="income"?"pos":"neg"}">${money(N(e.amount))}</span></summary>
+      ${inp("الوصف",`events.${i}.name`,{type:"text",title:""})}
+      <div class="grid2">${inp("المبلغ",`events.${i}.amount`,{sum:"money"})}${inp("الشهر",`events.${i}.month`,{type:"month"})}</div>
+      ${e.kind==="asset"?inp("التغير السنوي لقيمة الأصل %",`events.${i}.growth`,{hint:"سيارة: −15 · عقار: 3"}):
+        `<div class="grid2">${inp("التكرار",`events.${i}.repeat`,{type:"select",opts:REPEAT,rerender:true})}${e.repeat&&e.repeat!=="once"?inp("حتى شهر (اختياري)",`events.${i}.until`,{type:"month"}):"<div></div>"}</div>`}
+      ${delBtn("events",i)}</details>`).join("")}
+  </div>
+  <p class="muted">شراء أصل: يُخصم المبلغ من النقد في شهره، ويُضاف الأصل إلى ممتلكاتك بقيمة تتغير سنوياً حسب النسبة.</p>`;
+}
+
+// =====================================================================
+// VIEW: SETTINGS
+// =====================================================================
+function renderSettings(){
+  V.innerHTML=`
+  <div class="card"><h3>النسب والعوائد</h3>
+    <div class="grid2">${inp("عائد الودائع السنوي %","rates.deposit")}${inp("النمو السنوي للأسهم %","rates.stockGrowth")}</div>
+    <div class="grid2">${inp("التضخم السنوي للمصاريف %","rates.inflation")}${inp("نسبة الزكاة %","rates.zakat")}</div>
+    ${selNum("شهر إخراج الزكاة (على نقد الشهر السابق)","rates.zakatMonth",MONTH_OPTS)}
+  </div>
+  <div class="card"><h3>التقاعد</h3>
+    <div class="grid2">${inp("أول شهر بدون راتب","retirement.month",{type:"month"})}${inp("الراتب التقاعدي الشهري","retirement.pension")}</div>
+    ${inp("الزيادة السنوية للراتب التقاعدي %","retirement.pensionGrowth")}
+    ${tog("استمرار المكافأة والبدلات بعد التقاعد","retirement.keepAllowances")}
+  </div>
+  <div class="card"><h3>النسخ الاحتياطي</h3>
+    <div class="note">بياناتك محفوظة ومشفّرة في هذا الجهاز فقط. خذ نسخة احتياطية واحفظها في iCloud Drive بعد كل تحديث مهم.</div>
+    <div class="btns"><button class="btn" data-act="exp">تصدير نسخة مشفّرة</button><button class="btn sec" data-act="imp">استيراد نسخة</button></div>
+    <div style="height:10px"></div><button class="btn sec" data-act="expPlain">تصدير غير مشفّر (للمراجعة)</button>
+  </div>
+  <div class="card"><h3>الأمان والمظهر</h3>
+    <div class="btns"><button class="btn sec" data-act="pin">تغيير الرمز السري</button><button class="btn sec" onclick="lockNow()">قفل الآن</button></div>
+    <div style="height:10px"></div>
+    <div class="seg"><button data-act="theme" data-v="" class="${!document.documentElement.dataset.theme?"on":""}">تلقائي</button><button data-act="theme" data-v="light" class="${document.documentElement.dataset.theme==="light"?"on":""}">فاتح</button><button data-act="theme" data-v="dark" class="${document.documentElement.dataset.theme==="dark"?"on":""}">داكن</button></div>
+    <p class="muted">يُقفل التطبيق تلقائياً إذا غادرته أكثر من دقيقة.</p>
+    <button class="btn danger" data-act="wipe">حذف كل البيانات من الجهاز</button>
+  </div>
+  <p class="muted" style="text-align:center">ثروتي · الإصدار 1.0 · التوقعات تقديرية وليست نصيحة مالية</p>`;
+}
+
+// =====================================================================
+// BOOT
+// =====================================================================
+try{ const t=localStorage.getItem("thrwa.theme"); if(t) document.documentElement.dataset.theme=t; }catch(e){}
+(function boot(){
+  if(!window.crypto||!crypto.subtle){ lockMsg.textContent="افتح التطبيق عبر رابط https"; return; }
+  if(readVault()) showLock("unlock","أدخل الرمز السري");
+  else showLock("create","أنشئ رمزاً سرياً من 6 أرقام");
+})();
+if("serviceWorker" in navigator && location.protocol==="https:") navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+</body>
+</html>
