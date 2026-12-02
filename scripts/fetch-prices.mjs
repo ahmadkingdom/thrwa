@@ -12,16 +12,31 @@ const PASS = (process.env.PRICES_KEY || "").trim();
 const SYMS = (process.env.SAU_SYMBOLS || "").split(/[\s,;]+/).map(s => s.replace(/^SAU:/i, "").trim()).filter(Boolean);
 if (!TOKEN || !PASS || !SYMS.length) { console.error("Missing secret(s): GURUFOCUS_API_KEY, PRICES_KEY or SAU_SYMBOLS"); process.exit(1); }
 
-const BASE = `https://api.gurufocus.com/public/user/${TOKEN}`;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function getJSON(url) {
+const mask = t => String(t).split(TOKEN).join("***").replace(/\s+/g, " ").slice(0, 160);
+// Candidate ways to call GuruFocus (the classic "public" API and the newer Data API).
+const PUB = `https://api.gurufocus.com/public/user/${TOKEN}`;
+const CANDIDATES = [];
+for (const fmt of [c => `SAU:${c}`, c => `XSAU:${c}`, c => `${c}.SR`]) {
+  CANDIDATES.push({ name: `public-quote ${fmt("X")}`, url: c => `${PUB}/stock/${encodeURIComponent(fmt(c))}/quote` });
+  CANDIDATES.push({ name: `public-summary ${fmt("X")}`, url: c => `${PUB}/stock/${encodeURIComponent(fmt(c))}/summary` });
+}
+for (const base of ["https://api.gurufocus.com/data", "https://api.gurufocus.com/v1", "https://api.gurufocus.com/api", "https://api.gurufocus.com"]) {
+  CANDIDATES.push({ name: `${base} bearer`, url: c => `${base}/stocks/${encodeURIComponent("SAU:" + c)}/profile`, headers: { Authorization: `Bearer ${TOKEN}` } });
+  CANDIDATES.push({ name: `${base} header`, url: c => `${base}/stocks/${encodeURIComponent("SAU:" + c)}/profile`, headers: { Authorization: TOKEN } });
+  CANDIDATES.push({ name: `${base} query`, url: c => `${base}/stocks/${encodeURIComponent("SAU:" + c)}/profile?api_key=${TOKEN}` });
+}
+async function call(cand, code) {
   for (let i = 0; i < 3; i++) {
-    try { const r = await fetch(url, { headers: { "User-Agent": "thrwa-price-bot" } });
+    try {
+      const r = await fetch(cand.url(code), { headers: { "User-Agent": "thrwa-price-bot", Accept: "application/json", ...(cand.headers || {}) } });
       if (r.status === 429) { await sleep(3000 * (i + 1)); continue; }
-      if (!r.ok) return { _status: r.status };
-      return await r.json(); } catch (e) { await sleep(1500); }
+      const text = await r.text();
+      if (!r.ok) return { status: r.status, body: text };
+      try { return { status: r.status, json: JSON.parse(text) }; } catch { return { status: "notjson", body: text }; }
+    } catch (e) { await sleep(1500); }
   }
-  return { _status: "network" };
+  return { status: "network" };
 }
 // find a numeric "price" field anywhere in the response
 function findPrice(o, depth = 0) {
@@ -34,17 +49,19 @@ function findPrice(o, depth = 0) {
   for (const k of ["general", "quote", "summary", "price"]) if (o[k] && typeof o[k] === "object") { const p = findPrice(o[k], depth + 1); if (p) return p; }
   return null;
 }
-const prices = {}; const stats = { ok: 0, failed: 0, endpoints: {} , statuses: {} };
-for (const code of SYMS) {
-  const sym = encodeURIComponent(`SAU:${code}`);
-  let price = null, used = null;
-  for (const [name, url] of [["quote", `${BASE}/stock/${sym}/quote`], ["summary", `${BASE}/stock/${sym}/summary`]]) {
-    const j = await getJSON(url);
-    if (j && j._status) { stats.statuses[`${name}:${j._status}`] = (stats.statuses[`${name}:${j._status}`] || 0) + 1; continue; }
-    price = findPrice(j); if (price) { used = name; break; }
-    stats.statuses[`${name}:noprice`] = (stats.statuses[`${name}:noprice`] || 0) + 1;
-  }
-  if (price) { prices[code] = price; stats.ok++; stats.endpoints[used] = (stats.endpoints[used] || 0) + 1; } else stats.failed++;
+// 1) probe with the first symbol to find a working method (logs status only, token masked)
+let method = null;
+for (const cand of CANDIDATES) {
+  const r = await call(cand, SYMS[0]);
+  const p = r.json ? findPrice(r.json) : null;
+  console.log(`probe: ${cand.name} -> ${r.status}${p ? " price OK" : ""}${r.body ? " | " + mask(r.body) : ""}`);
+  if (p) { method = cand; break; }
+  await sleep(300);
+}
+const prices = {}; const stats = { method: method ? method.name : null, ok: 0, failed: 0, statuses: {} };
+if (method) for (const code of SYMS) {
+  const r = await call(method, code); const p = r.json ? findPrice(r.json) : null;
+  if (p) { prices[code] = p; stats.ok++; } else { stats.failed++; stats.statuses[r.status] = (stats.statuses[r.status] || 0) + 1; }
   await sleep(400);
 }
 console.log("prices fetched:", stats);   // counts only — no symbols or token in the log
@@ -58,5 +75,5 @@ const base = await subtle.importKey("raw", enc.encode(PASS), "PBKDF2", false, ["
 const key = await subtle.deriveKey({ name: "PBKDF2", salt, iterations: 250000, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt"]);
 const updatedAt = new Date().toISOString();
 const ct = await subtle.encrypt({ name: "AES-GCM", iv }, key, enc.encode(JSON.stringify({ updatedAt, prices })));
-writeFileSync("prices.json", JSON.stringify({ v: 1, updatedAt, ok: stats.ok, failed: stats.failed, statuses: stats.statuses, salt: b64(salt), iv: b64(iv), ct: b64(ct) }, null, 1));
+writeFileSync("prices.json", JSON.stringify({ v: 1, updatedAt, method: stats.method, ok: stats.ok, failed: stats.failed, statuses: stats.statuses, salt: b64(salt), iv: b64(iv), ct: b64(ct) }, null, 1));
 if (!stats.ok) { console.error("No prices fetched"); process.exit(2); }
