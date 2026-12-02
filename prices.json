@@ -1,11 +1,11 @@
 {
  "v": 1,
- "updatedAt": "2026-12-02T08:55:23.138Z",
- "method": "https://api.gurufocus.com/data bearer",
+ "updatedAt": "2026-12-02T08:56:09.981Z",
+ "method": "data-api bearer",
  "ok": 21,
  "failed": 0,
  "statuses": {},
- "salt": "uA60BVKdLgHHjod57AVaXQ==",
- "iv": "rYCzImFEWtVJazsb",
- "ct": "owitHmon/vNH9QpbCU3N77vCBxjbzEChCb6dVwVlwlqTh+5aw+oAibPXGpakKL5+VP4zbDkKxFoB2ZgyWFZdid+MVmTBrlk810TsHmuV/usGazW1mgm6FyWUOJ1D+U8XNoCgSaTitjdE821ReypKOHCa4bsGGVHOEHXgtY5emBlqwHr2vx4j/Qhin+PJ1sV9OvtPq3wzXIdaZFcUq8vXh8HgonJ2zegtGPWg1haP92JTqC5tNuDQQZsQlAPk3TKYASG/ezOx2A5pN9g+ES2ybrG+RLBQJx1TWHt84WW497fZQThAykoisEtxqOmJH8Rd+1pmcQUln2xg/CLkY9teuH0fsYenUOW3l+IPS24O7Ev6O9G5zbGMCOFD7gJljJK09keW2oj+eNv72j2EzTwM8k35G1zaKcCGfkILrj9vrUV1+m6I9FG+AA6ofw=="
+ "salt": "Kt8/yXw9xcMRDoAKPQsZ8w==",
+ "iv": "lbe08BU3bAwuxxvj",
+ "ct": "nfNbcJQMjVU6t00zYnGRXaYBG7uau4VKrrI2F/VLZWPVGEUgv3yd+KDyfTLVJCaNbVAeUoenONQf4gy0qLypFEl5q+b9ulBkYLz/AHvnjb6Av3TSkf96GToatLnk1SohlA7B/tEmsdp5P7xiEoCTeXbYI/EDoqBkqqkWD+shUmHJa5eVL9kIhEGk0XqIiIehtDAATXrjss02lKM5QcOTRG6+Uw05jaZLsI/dq+IBlHvHnBVgZRE648lPXBeZTP20JJcaClJIdN2HdU+OOl4h548zF8EcdR+8AbZAS28VuFWvqqeO8cbSph78LE6lIXwkq1BkKwbbCNDdXGBVnvCHBpc4qGT7hYo/VpZ5mtkpYg6gWy+DPSw8H3CcaKws1dPe0Q/Uf+SwaaajTxpx8IlO9XPnN8aCE7096wolb+VdrS9jpLcmMMh3g8WKww=="
 }
