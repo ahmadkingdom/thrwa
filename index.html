@@ -34,7 +34,7 @@
   --input:#1C2438; --shadow:none;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"SF Arabic","Segoe UI",Tahoma,Arial,sans-serif;font-size:16px;line-height:1.5}
+html,body{overflow-x:hidden;margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"SF Arabic","Segoe UI",Tahoma,Arial,sans-serif;font-size:16px;line-height:1.5}
 body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 button,input,select{font:inherit;color:inherit}
 .num{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;display:inline-block}
@@ -56,11 +56,11 @@ button,input,select{font:inherit;color:inherit}
 .logo{width:64px;height:64px;border-radius:16px;background:var(--gold);display:grid;place-items:center;color:#1F3864;font-weight:800;font-size:30px}
 
 /* ---------- layout ---------- */
-header.top{position:sticky;top:0;z-index:10;background:var(--navy);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 16px 12px;display:flex;align-items:center;justify-content:space-between}
+header.top{position:sticky;top:0;z-index:10;background:var(--navy);color:#fff;padding:calc(10px + env(safe-area-inset-top)) max(16px,calc((100% - 720px)/2 + 16px)) 12px;display:flex;align-items:center;justify-content:space-between}
 header.top h2{margin:0;font-size:19px}
 header.top button{background:rgba(255,255,255,.14);border:0;color:#fff;border-radius:10px;padding:6px 12px;font-size:14px}
 main{max-width:720px;margin:0 auto;padding:14px 16px}
-nav.tabs{position:fixed;bottom:0;inset-inline:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom);z-index:10}
+nav.tabs{position:fixed;bottom:0;left:0;right:0;margin:0 auto;max-width:720px;border-inline:1px solid var(--line);background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom);z-index:10}
 nav.tabs button{background:none;border:0;padding:8px 2px 9px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11.5px;color:var(--muted)}
 nav.tabs button svg{width:24px;height:24px}
 nav.tabs button.on{color:var(--navy2)}
@@ -524,7 +524,7 @@ function renderHome(){
 }
 function yearly(rows){ const m=new Map(); for(const r of rows){ const y=Math.floor(r.ym/12); if(!m.has(y)) m.set(y,{y,inc:0,exp:0,worth:0}); const o=m.get(y); o.inc+=r.income; o.exp+=r.expense; o.worth=r.worth; } return [...m.values()]; }
 function chart(rows,sel,ret){
-  const pts=rows.filter(r=>r.ym%12===11||r.ym===rows[0].ym); const W=640,Hh=240,pl=8,pr=58,pt=14,pb=26;
+  const pts=rows.filter(r=>r.ym%12===11||r.ym===rows[0].ym); const W=640,Hh=240,pl=24,pr=58,pt=14,pb=26;
   const max=Math.max(...pts.map(p=>p.worth))*1.05, min=Math.min(0,...pts.map(p=>p.worth));
   const x0=rows[0].ym, x1=rows.at(-1).ym;
   const X=ym=>pl+(W-pl-pr)*(ym-x0)/(x1-x0||1), Y=v=>pt+(Hh-pt-pb)*(1-(v-min)/(max-min||1));
