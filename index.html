@@ -284,7 +284,7 @@ function blankState(){
     retirement:{month:"",pension:0,pensionGrowth:0,keepAllowances:false},
     dividends:{quarterly:0,growth:0,reinvest:true,reinvestRate:4},
     rates:{deposit:0,stockGrowth:0,inflation:0,zakat:2.5,zakatMonth:2},
-    accounts:[], sukukSchedule:[], stocks:[], monthlyExpenses:[], annualExpenses:[], assets:[], events:[],
+    accounts:[], sukukSchedule:[], stocks:[], monthlyExpenses:[], annualExpenses:[], assets:[], events:[], priceKey:"", pricesAt:"",
     ui:{sel:null}};
 }
 function normalize(s){
@@ -322,6 +322,25 @@ let KEY=null, SALT=null, ST=null, saveT=null, MODEL=null;
 function scheduleSave(){ MODEL=null; clearTimeout(saveT); saveT=setTimeout(saveNow,400); }
 async function saveNow(){ if(!KEY||!ST) return; writeVault(await sealWith(KEY,SALT,ST)); }
 function model(){ if(!MODEL) MODEL=project(ST); return MODEL; }
+
+// ---------------- automatic stock prices (encrypted prices.json from GitHub Actions) ----------------
+async function updatePrices(silent){
+  if(!ST||!ST.priceKey){ if(!silent) toast("أدخل مفتاح الأسعار من الإعدادات أولاً"); return; }
+  let box;
+  try{ const r=await fetch("prices.json?t="+Date.now(),{cache:"no-store"}); if(!r.ok) throw 0; box=await r.json(); }
+  catch(e){ if(!silent) toast("تعذّر جلب الأسعار — تحقق من الاتصال"); return; }
+  if(!box||!box.ct){ if(!silent) toast("لا توجد أسعار منشورة بعد"); return; }
+  let data;
+  try{ data=(await openWith(ST.priceKey,box)).obj; }catch(e){ if(!silent) toast("مفتاح الأسعار غير صحيح"); return; }
+  let n=0;
+  for(const s of ST.stocks){ const k=String(s.symbol||"").replace(/^SAU:/i,"").trim(); const p=data.prices[k];
+    if(p&&isFinite(p)&&p>0){ if(N(s.price)!==p) n++; s.price=p; } }
+  ST.pricesAt=data.updatedAt; scheduleSave();
+  if(TAB==="home"||TAB==="bal") go(TAB);
+  if(!silent||n) toast(n?`تم تحديث ${n} سعراً`:"الأسعار محدّثة");
+}
+const priceAge=()=>{ if(!ST.pricesAt) return "لم تُحدّث تلقائياً بعد"; const d=new Date(ST.pricesAt);
+  return "آخر تحديث: "+d.toLocaleDateString("ar-SA-u-ca-gregory-nu-latn",{day:"numeric",month:"long"})+" "+d.toLocaleTimeString("ar-SA-u-nu-latn",{hour:"2-digit",minute:"2-digit"}); };
 
 // =====================================================================
 // LOCK SCREEN
@@ -406,7 +425,7 @@ function showApp(){
   const t=document.getElementById("tabs");
   t.innerHTML=TABS.map(([k,l])=>`<button data-t="${k}" class="${k===TAB?"on":""}">${ICONS[k]}<span>${l}</span></button>`).join("");
   t.onclick=e=>{ const b=e.target.closest("button"); if(!b) return; go(b.dataset.t); };
-  go(TAB);
+  go(TAB); updatePrices(true);
   if(navigator.storage&&navigator.storage.persist) navigator.storage.persist().catch(()=>{});
 }
 document.getElementById("lockBtn").onclick=lockNow;
@@ -455,6 +474,9 @@ const ACTIONS={
   pin(){ showLock("create","أدخل الرمز السري الجديد (6 أرقام)"); },
   wipe(){ if(!confirm("سيتم حذف كل البيانات من هذا الجهاز نهائياً. هل أخذت نسخة احتياطية؟")) return; if(!confirm("تأكيد نهائي: حذف كل شيء؟")) return;
     localStorage.removeItem(LS_KEY); location.reload(); },
+  prices(){ updatePrices(false); },
+  copySyms(){ const t=ST.stocks.map(s=>String(s.symbol||"").trim()).filter(x=>/^\d{4}$/.test(x)).join(",");
+    (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast("تم نسخ "+t.split(",").length+" رمزاً"),()=>prompt("انسخ القائمة:",t)); },
   theme(d){ document.documentElement.dataset.theme=d.v; try{ localStorage.setItem("thrwa.theme",d.v); }catch(e){} go(TAB); }
 };
 function addBtn(list,tpl,label){ return `<button class="btn sec" data-act="add" data-list="${list}" data-tpl='${H(JSON.stringify(tpl))}'>+ ${label}</button>`; }
@@ -564,6 +586,7 @@ function renderBal(){
   </div>
 
   <div class="card"><h3>محفظة الأسهم ${money(st)}</h3>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px"><span class="muted">${priceAge()}</span><button class="btn sec sm" data-act="prices">🔄 تحديث الأسعار</button></div>
     <div class="kpis" style="margin-bottom:12px"><div class="kpi"><div class="l">التكلفة</div><div class="v num">${fmt(sc)}</div></div>
       <div class="kpi"><div class="l">الربح / الخسارة</div><div class="v num ${st-sc>=0?"pos":"neg"}">${fmt(st-sc)}</div></div></div>
     ${ST.stocks.map((s,i)=>{ const v=N(s.qty)*N(s.price), pl=v-N(s.qty)*N(s.cost);
@@ -678,6 +701,13 @@ function renderSettings(){
     ${inp("الزيادة السنوية للراتب التقاعدي %","retirement.pensionGrowth")}
     ${tog("استمرار المكافأة والبدلات بعد التقاعد","retirement.keepAllowances")}
   </div>
+  <div class="card"><h3>التحديث التلقائي للأسعار</h3>
+    <div class="note">تُجلب الأسعار من GuruFocus كل يوم تداول بعد الإغلاق، وتُحدَّث المحفظة عند فتح التطبيق. الملف المنشور مشفّر بهذا المفتاح.</div>
+    ${inp("مفتاح الأسعار (نفس قيمة PRICES_KEY في GitHub)","priceKey",{type:"password"})}
+    <p class="muted">${priceAge()}</p>
+    <div class="btns"><button class="btn" data-act="prices">تحديث الآن</button><button class="btn sec" data-act="copySyms">نسخ قائمة الرموز</button></div>
+    <p class="muted">"نسخ قائمة الرموز" يجهّز قيمة SAU_SYMBOLS — حدّثها في GitHub عند شراء سهم جديد.</p>
+  </div>
   <div class="card"><h3>النسخ الاحتياطي</h3>
     <div class="note">بياناتك محفوظة ومشفّرة في هذا الجهاز فقط. خذ نسخة احتياطية واحفظها في iCloud Drive بعد كل تحديث مهم.</div>
     <div class="btns"><button class="btn" data-act="exp">تصدير نسخة مشفّرة</button><button class="btn sec" data-act="imp">استيراد نسخة</button></div>
@@ -690,7 +720,7 @@ function renderSettings(){
     <p class="muted">يُقفل التطبيق تلقائياً إذا غادرته أكثر من دقيقة.</p>
     <button class="btn danger" data-act="wipe">حذف كل البيانات من الجهاز</button>
   </div>
-  <p class="muted" style="text-align:center">ثروتي · الإصدار 1.0 · التوقعات تقديرية وليست نصيحة مالية</p>`;
+  <p class="muted" style="text-align:center">ثروتي · الإصدار 1.1 · التوقعات تقديرية وليست نصيحة مالية</p>`;
 }
 
 // =====================================================================
