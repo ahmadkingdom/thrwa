@@ -335,7 +335,10 @@ async function updatePrices(silent){
   let n=0;
   for(const s of ST.stocks){ const k=String(s.symbol||"").replace(/^SAU:/i,"").trim(); const p=data.prices[k];
     if(p&&isFinite(p)&&p>0){ if(N(s.price)!==p) n++; s.price=p; } }
-  ST.pricesAt=data.updatedAt; scheduleSave();
+  ST.pricesAt=data.updatedAt;
+  ST.priceMissing=ST.stocks.map(s=>String(s.symbol||"").replace(/^SAU:/i,"").trim()).filter(k=>/^\d{4}$/.test(k)&&!data.prices[k]);
+  scheduleSave();
+  if(ST.priceMissing.length){ toast("أسهم غير مشمولة بالتحديث: "+ST.priceMissing.join("، ")); if(TAB==="home"||TAB==="bal") go(TAB); return; }
   if(TAB==="home"||TAB==="bal") go(TAB);
   if(!silent||n) toast(n?`تم تحديث ${n} سعراً`:"الأسعار محدّثة");
 }
@@ -587,6 +590,7 @@ function renderBal(){
 
   <div class="card"><h3>محفظة الأسهم ${money(st)}</h3>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px"><span class="muted">${priceAge()}</span><button class="btn sec sm" data-act="prices">🔄 تحديث الأسعار</button></div>
+    ${(ST.priceMissing||[]).length?`<div class="note warn">⚠ هذه الأسهم لا تُحدَّث تلقائياً لأنها غير موجودة في قائمة GitHub: <b class="num">${ST.priceMissing.join("، ")}</b><br>اضغط «نسخ قائمة الرموز» ثم الصقها في SAU_SYMBOLS على GitHub.<div style="height:8px"></div><button class="btn gold sm" data-act="copySyms">نسخ قائمة الرموز</button></div>`:""}
     <div class="kpis" style="margin-bottom:12px"><div class="kpi"><div class="l">التكلفة</div><div class="v num">${fmt(sc)}</div></div>
       <div class="kpi"><div class="l">الربح / الخسارة</div><div class="v num ${st-sc>=0?"pos":"neg"}">${fmt(st-sc)}</div></div></div>
     ${ST.stocks.map((s,i)=>{ const v=N(s.qty)*N(s.price), pl=v-N(s.qty)*N(s.cost);
@@ -720,7 +724,7 @@ function renderSettings(){
     <p class="muted">يُقفل التطبيق تلقائياً إذا غادرته أكثر من دقيقة.</p>
     <button class="btn danger" data-act="wipe">حذف كل البيانات من الجهاز</button>
   </div>
-  <p class="muted" style="text-align:center">ثروتي · الإصدار 1.1 · التوقعات تقديرية وليست نصيحة مالية</p>`;
+  <p class="muted" style="text-align:center">ثروتي · الإصدار 1.2 · التوقعات تقديرية وليست نصيحة مالية</p>`;
 }
 
 // =====================================================================
