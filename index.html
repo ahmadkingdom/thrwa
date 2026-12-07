@@ -105,6 +105,7 @@ table.yt tr.cur td{font-weight:800}
 .item summary::-webkit-details-marker{display:none}
 .item[open] summary{margin-bottom:10px}
 .item summary .v{font-weight:700}
+.item summary .sub{display:block;white-space:nowrap;font-size:12.5px;font-weight:400;color:var(--muted);margin-top:2px}
 .btn{border:0;border-radius:12px;padding:11px 14px;background:var(--navy);color:#fff;font-weight:700;width:100%}
 .btn.sec{background:var(--input);color:var(--ink);border:1px solid var(--line)}
 .btn.gold{background:var(--gold);color:#1F3864}
@@ -271,6 +272,7 @@ function project(st){
 
 // ---------------- formatting ----------------
 const fmt=v=>(Math.round(v)||0).toLocaleString("en-US");
+const fmt2=v=>(+v||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:3});
 const mil=v=>(v/1e6).toFixed(Math.abs(v)>=1e8?1:2);
 const fmtM=v=>{ const a=Math.abs(v); if(a>=1e6) return `<span class="num">${mil(v)}</span> مليون`; if(a>=1e3) return `<span class="num">${(v/1e3).toFixed(0)}</span> ألف`; return `<span class="num">${fmt(v)}</span>`; };
 const H=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -594,7 +596,7 @@ function renderBal(){
     <div class="kpis" style="margin-bottom:12px"><div class="kpi"><div class="l">التكلفة</div><div class="v num">${fmt(sc)}</div></div>
       <div class="kpi"><div class="l">الربح / الخسارة</div><div class="v num ${st-sc>=0?"pos":"neg"}">${fmt(st-sc)}</div></div></div>
     ${ST.stocks.map((s,i)=>{ const v=N(s.qty)*N(s.price), pl=v-N(s.qty)*N(s.cost);
-      return `<details class="item" data-list="stocks"><summary><span class="t">${H(s.name)||"بدون اسم"}</span><span class="v">${money(v)} <small class="num ${pl>=0?"pos":"neg"}">${fmt(pl)}</small></span></summary>
+      return `<details class="item" data-list="stocks"><summary><span><span class="t">${H(s.name)||"بدون اسم"}</span><span class="sub"><span class="num">${fmt(N(s.qty))}</span> سهم · بتكلفة <span class="num">${fmt2(N(s.cost))}</span></span></span><span class="v">${money(v)} <small class="num ${pl>=0?"pos":"neg"}">${fmt(pl)}</small></span></summary>
       <div class="grid2">${inp("الاسم",`stocks.${i}.name`,{type:"text",title:""})}${inp("الرمز",`stocks.${i}.symbol`,{type:"text"})}
       ${inp("عدد الأسهم",`stocks.${i}.qty`,{rerender:true})}${inp("السعر الحالي",`stocks.${i}.price`,{rerender:true})}
       ${inp("متوسط التكلفة",`stocks.${i}.cost`)}${inp("توزيع سنوي للسهم*",`stocks.${i}.dps`)}</div>
@@ -724,7 +726,7 @@ function renderSettings(){
     <p class="muted">يُقفل التطبيق تلقائياً إذا غادرته أكثر من دقيقة.</p>
     <button class="btn danger" data-act="wipe">حذف كل البيانات من الجهاز</button>
   </div>
-  <p class="muted" style="text-align:center">ثروتي · الإصدار 1.2 · التوقعات تقديرية وليست نصيحة مالية</p>`;
+  <p class="muted" style="text-align:center">ثروتي · الإصدار 1.3 · التوقعات تقديرية وليست نصيحة مالية</p>`;
 }
 
 // =====================================================================
