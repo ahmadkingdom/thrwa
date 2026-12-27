@@ -105,6 +105,12 @@ table.yt tr.cur td{font-weight:800}
 .item summary::-webkit-details-marker{display:none}
 .item[open] summary{margin-bottom:10px}
 .item summary .v{font-weight:700}
+.sublist{margin:8px 0;padding-inline-start:6px;border-inline-start:2px solid var(--line)}
+.sublist .item{background:var(--bg);padding-inline:10px}
+.sublist .item summary{gap:6px}
+.sublist .item summary > span:first-child{min-width:0}
+.sublist .item summary .sub{white-space:normal}
+.sublist .item summary .v{font-size:14px;white-space:nowrap;flex-shrink:0}
 .zrows .row{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line,rgba(127,127,127,.18))}
 .zrows .row.tot{font-weight:700;border-bottom:0}
 .item summary .sub{display:block;white-space:nowrap;font-size:12.5px;font-weight:400;color:var(--muted);margin-top:2px}
@@ -185,7 +191,13 @@ function stockTotal(st){ return st.stocks.reduce((a,s)=>a+N(s.qty)*N(s.price),0)
 function zakFactor(s){ const m=s.zakatMode||"company"; return m==="trade"?1: m==="invest"? P(s.zakatPct===""||s.zakatPct==null?25:s.zakatPct) : 0; }
 function stockZakBase(st){ return st.stocks.reduce((a,s)=>a+N(s.qty)*N(s.price)*zakFactor(s),0); }
 function stockCost(st){ return st.stocks.reduce((a,s)=>a+N(s.qty)*N(s.cost),0); }
-function acctSum(st,type){ return st.accounts.filter(a=>a.type===type).reduce((x,a)=>x+N(a.balance),0); }
+const hasItems=a=>a.type==="deposit"&&Array.isArray(a.items)&&a.items.length>0;
+function acctBal(a){ return hasItems(a)? a.items.reduce((x,it)=>x+N(it.amount),0) : N(a.balance); }
+function acctSum(st,type){ return st.accounts.filter(a=>a.type===type).reduce((x,a)=>x+acctBal(a),0); }
+// deposit pieces: [{amt, rate(annual fraction|null), zak}]
+function depPieces(st){ return st.accounts.filter(a=>a.type==="deposit").flatMap(a=> hasItems(a)
+  ? a.items.map(it=>({amt:N(it.amount),rate:it.rate===""||it.rate==null?null:P(it.rate),zak:it.zakated===true,mat:it.maturity||"",name:it.name||""}))
+  : [{amt:N(a.balance),rate:null,zak:a.zakated===true,mat:"",name:a.name||""}]); }
 
 function occurs(ev,ym){
   const s=ymOf(ev.month); if(s==null||ym<s) return false;
@@ -207,13 +219,17 @@ function project(st){
   const sched=st.sukukSchedule.map(x=>({ym:ymOf(x.month),amt:N(x.amount)})).filter(x=>x.ym!=null);
   const schedTot=sched.reduce((a,x)=>a+x.amt,0);
   const ratio=schedTot>0?sukPrincipal/schedTot:0;
-  const sukZakShare=sukPrincipal>0? st.accounts.filter(a=>a.type==="sukuk"&&a.zakated===false).reduce((x,a)=>x+N(a.balance),0)/sukPrincipal : 0;
+  const sukZakShare=sukPrincipal>0? st.accounts.filter(a=>a.type==="sukuk"&&a.zakated===false).reduce((x,a)=>x+acctBal(a),0)/sukPrincipal : 0;
   const nonInt=acctSum(st,"cash");
   const openCash=acctSum(st,"deposit")+acctSum(st,"cash")+N(st.openingAdjust);
   const stk=stockTotal(st);
   const stkZakShare=stk>0? stockZakBase(st)/stk : 0, zakPool=st.dividends.zakatPool!==false;
   const otherDivs=st.stocks.filter(s=>N(s.dps)>0&&s.divMonth);
-  const dr=Math.pow(1+P(RT.deposit),1/12)-1, poolR=Math.pow(1+P(D.reinvestRate),1/12)-1;
+  const gR=P(RT.deposit), dps=depPieces(st);
+  const dep0=dps.reduce((x,d)=>x+d.amt,0), wr=dep0>0? dps.reduce((x,d)=>x+d.amt*(d.rate??gR),0)/dep0 : gR;
+  const zd0=dps.filter(d=>d.zak).reduce((x,d)=>x+d.amt,0), zr=zd0>0? dps.filter(d=>d.zak).reduce((x,d)=>x+d.amt*(d.rate??gR),0)/zd0 : gR;
+  const wrm=Math.pow(1+wr,1/12)-1, zrm=Math.pow(1+zr,1/12)-1;
+  const dr=Math.pow(1+gR,1/12)-1, poolR=Math.pow(1+P(D.reinvestRate),1/12)-1;
   const infl=P(RT.inflation), sg=P(RT.stockGrowth);
   const startY=Math.floor(start/12);
   const rows=[]; let cash=openCash, pool=0, prevSuk=sukPrincipal, prevStk=stk;
@@ -232,7 +248,9 @@ function project(st){
     r.div=(m%3===0? N(D.quarterly)*Math.pow(1+P(D.growth),Math.max(0,y-startY)):0)
           +otherDivs.filter(s=>N(s.divMonth)===m).reduce((a,s)=>a+N(s.qty)*N(s.dps),0);
     const rec=sched.filter(x=>x.ym===ym).reduce((a,x)=>a+x.amt,0);
-    r.ret=Math.max(0,cash-nonInt)*dr + rec*(1-ratio);
+    const inv=Math.max(0,cash-nonInt), orig=dep0*Math.pow(1+wrm,ym-start);
+    r.ret=Math.min(inv,orig)*wrm + Math.max(0,inv-orig)*dr + rec*(1-ratio);
+    r.zDepEx=Math.min(inv, zd0*Math.pow(1+zrm,ym-start));
     r.evIn=0; r.evOut=0; r.evAsset=0;
     for(const ev of st.events){ if(!occurs(ev,ym)) continue;
       if(ev.kind==="income") r.evIn+=N(ev.amount); else if(ev.kind==="expense") r.evOut+=N(ev.amount); else if(ev.kind==="asset") r.evAsset+=N(ev.amount); }
@@ -241,7 +259,7 @@ function project(st){
     r.loan=loanAt(ym);
     r.annual=(st.annualExpenses.filter(e=>N(e.month)===m).reduce((a,e)=>a+N(e.amount),0)
              +st.annualExpenses.filter(e=>!N(e.month)).reduce((a,e)=>a+N(e.amount),0)/12)*fi;
-    r.zCash=Math.max(0,cash); r.zSuk=prevSuk*sukZakShare; r.zStk=prevStk*stkZakShare; r.zPool=zakPool?pool:0;
+    r.zCash=Math.max(0,cash-r.zDepEx); r.zSuk=prevSuk*sukZakShare; r.zStk=prevStk*stkZakShare; r.zPool=zakPool?pool:0;
     r.zakatBase=r.zCash+r.zSuk+r.zStk+r.zPool;
     r.zakat=m===N(RT.zakatMonth)? P(RT.zakat)*r.zakatBase : 0;
     r.expense=r.living+r.loan+r.annual+r.zakat+r.evOut;
@@ -442,9 +460,14 @@ function showApp(){
   if(navigator.storage&&navigator.storage.persist) navigator.storage.persist().catch(()=>{});
 }
 document.getElementById("lockBtn").onclick=lockNow;
-function go(t){ TAB=t; document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===t));
+function go(t){ const keep=t===TAB? openKeys():null; TAB=t; GO_KEEP=keep; document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===t));
   document.getElementById("title").textContent=TABS.find(x=>x[0]===t)[1];
-  ({home:renderHome,bal:renderBal,flow:renderFlow,ev:renderEvents,set:renderSettings})[t](); window.scrollTo(0,0); }
+  const y=window.scrollY; ({home:renderHome,bal:renderBal,flow:renderFlow,ev:renderEvents,set:renderSettings})[t]();
+  if(GO_KEEP){ restoreKeys(GO_KEEP); window.scrollTo(0,y); } else window.scrollTo(0,0); }
+let GO_KEEP=null;
+function detKeys(){ const c={}; return [...V.querySelectorAll("details[data-list]")].map(d=>{ const l=d.dataset.list; c[l]=(c[l]||0)+1; return [d,l+"#"+c[l]]; }); }
+function openKeys(){ return new Set(detKeys().filter(([d])=>d.open).map(x=>x[1])); }
+function restoreKeys(set){ for(const [d,k] of detKeys()) if(set.has(k)) d.open=true; }
 let toastT; function toast(m){ const el=document.getElementById("toast"); el.textContent=m; el.classList.add("on"); clearTimeout(toastT); toastT=setTimeout(()=>el.classList.remove("on"),2200); }
 
 // ---------------- generic binding ----------------
@@ -464,7 +487,7 @@ function inp(label,path,{type="number",step="any",sum,title,opts,rerender,hint}=
   const v=getP(path);
   let ctl;
   if(type==="select") ctl=`<select data-p="${path}" ${rerender?"data-rerender":""}>${opts.map(([k,l])=>`<option value="${k}" ${String(v)===String(k)?"selected":""}>${l}</option>`).join("")}</select>`;
-  else if(type==="number") ctl=`<input type="number" inputmode="decimal" step="${step}" data-n data-p="${path}" value="${v===""||v==null?"":v}" ${sum?`data-sum="${sum}"`:""}>`;
+  else if(type==="number") ctl=`<input type="number" inputmode="decimal" step="${step}" data-n data-p="${path}" value="${v===""||v==null?"":v}" ${sum?`data-sum="${sum}"`:""} ${rerender?"data-rerender":""}>`;
   else ctl=`<input type="${type}" data-p="${path}" value="${H(v??"")}" ${title!==undefined?"data-title":""} ${rerender?"data-rerender":""}>`;
   return `<div class="f"><label>${label}</label>${ctl}${hint?`<span class="muted">${hint}</span>`:""}</div>`;
 }
@@ -478,8 +501,10 @@ function tog(label,path){ return `<label class="toggle"><span>${label}</span><in
 const uid=()=>Math.random().toString(36).slice(2,9);
 
 const ACTIONS={
-  add(d){ const list=getP(d.list); list.push(JSON.parse(d.tpl)); scheduleSave(); go(TAB); setTimeout(()=>{ const all=V.querySelectorAll(`details[data-list="${d.list}"]`); const last=all[all.length-1]; if(last){ last.open=true; last.scrollIntoView({behavior:"smooth",block:"center"}); } },50); },
+  add(d){ const list=getP(d.list); list.push(JSON.parse(d.tpl)); scheduleSave(); go(TAB); setTimeout(()=>{ const all=V.querySelectorAll(`details[data-list="${d.list}"]`); const last=all[all.length-1]; if(last){ last.open=true; let a=last.parentElement&&last.parentElement.closest("details"); while(a){ a.open=true; a=a.parentElement&&a.parentElement.closest("details"); } last.scrollIntoView({behavior:"smooth",block:"center"}); } },50); },
   zakAll(d){ ST.stocks.forEach(s=>s.zakatMode=d.mode); scheduleSave(); go(TAB); toast("تم تطبيق طريقة الزكاة على كل الأسهم"); },
+  split(d){ const a=ST.accounts[+d.i]; a.items=[{name:"وديعة 1",amount:N(a.balance),rate:"",maturity:"",zakated:a.zakated===true}]; scheduleSave(); go(TAB); const f=V.querySelector(`details[data-list="accounts.${d.i}.items"]`); if(f) f.open=true;
+    toast("عدّل مبلغ الوديعة الأولى ثم أضف بقية الودائع"); },
   del(d){ if(!confirm("حذف هذا البند؟")) return; getP(d.list).splice(+d.i,1); scheduleSave(); go(TAB); },
   sel(d){ ST.ui.sel=+d.ym; scheduleSave(); go("home"); },
   stamp(){ const d=new Date(); ST.asOf=d.toISOString().slice(0,10); let cur=d.getFullYear()*12+d.getMonth(); if(d.getDate()>=N(ST.salaryDay||27)) cur+=1;
@@ -580,6 +605,27 @@ function chart(rows,sel,ret){
 // VIEW: BALANCES (accounts, stocks, sukuk, assets)
 // =====================================================================
 const ZAK_MODES=[["company","مزكاة من الشركة"],["invest","استثمار (نسبة الوعاء)"],["trade","متاجرة (كامل القيمة)"]];
+function depSub(a){
+  if(!hasItems(a)) return `ودائع · ${a.zakated===true?"مزكاة":"غير مزكاة"}`;
+  const tot=acctBal(a)||1, gR=N(ST.rates.deposit);
+  const avg=a.items.reduce((x,it)=>x+N(it.amount)*(it.rate===""||it.rate==null?gR:N(it.rate)),0)/tot;
+  const z=a.items.filter(it=>it.zakated===true).length;
+  return `${a.items.length} ودائع · متوسط ${avg.toFixed(2)}% · ${z===0?"غير مزكاة":z===a.items.length?"مزكاة":"مزكاة جزئياً"}`;
+}
+function depEditor(a,i){
+  const L=`accounts.${i}.items`;
+  if(!hasItems(a)) return `${tog("مزكاة (زكاتها تُخرج من المصدر)",`accounts.${i}.zakated`)}
+    <p class="muted">إن كان في الحساب أكثر من وديعة، قسّمه إلى ودائع لكل منها مبلغها وعائدها وتاريخ استحقاقها وحالة زكاتها.</p>
+    <button class="btn sec" data-act="split" data-i="${i}">+ تقسيم الحساب إلى ودائع</button>`;
+  return `<div class="sublist">${a.items.map((it,j)=>`<details class="item" data-list="${L}"><summary><span><span class="t">${H(it.name)||"وديعة"}</span><span class="sub">${it.rate===""||it.rate==null?"عائد افتراضي":`<span class="num">${fmt2(N(it.rate))}%</span>`}${it.maturity?` · تستحق ${H(it.maturity)}`:""} · ${it.zakated===true?"مزكاة":"غير مزكاة"}</span></span><span class="v">${money(N(it.amount))}</span></summary>
+      ${inp("اسم الوديعة",`${L}.${j}.name`,{type:"text",title:""})}
+      <div class="grid2">${inp("المبلغ",`${L}.${j}.amount`,{sum:"money",rerender:true})}${inp("العائد السنوي %",`${L}.${j}.rate`,{rerender:true})}</div>
+      ${inp("تاريخ الاستحقاق",`${L}.${j}.maturity`,{type:"date",rerender:true,hint:"عند الاستحقاق تُجدَّد تلقائياً في التوقعات"})}
+      ${tog("مزكاة (زكاتها تُخرج من المصدر)",`${L}.${j}.zakated`)}
+      ${delBtn(L,j)}</details>`).join("")}
+    ${addBtn(L,{name:"وديعة جديدة",amount:0,rate:"",maturity:"",zakated:false},"إضافة وديعة")}</div>
+    <p class="muted">الرصيد = مجموع الودائع. الوديعة بلا عائد تأخذ العائد الافتراضي (${N(ST.rates.deposit)}%).</p>`;
+}
 const ACCT_TYPES=[["deposit","ودائع بعائد"],["cash","نقد بدون عائد"],["sukuk","صكوك"]];
 function renderBal(){
   const M=model(), T=M.today, st=stockTotal(ST), sc=stockCost(ST);
@@ -592,14 +638,15 @@ function renderBal(){
   </div>
 
   <div class="card"><h3>الحسابات البنكية ${money(acctSum(ST,"deposit")+acctSum(ST,"cash")+acctSum(ST,"sukuk"))}</h3>
-    ${ST.accounts.map((a,i)=>`<details class="item" data-list="accounts"><summary><span><span class="t">${H(a.name)||"بدون اسم"}</span>${a.type==="sukuk"?`<span class="sub">${a.zakated===false?"صكوك · غير مزكاة (تدخل في زكاتك)":"صكوك · مزكاة من المصدر"}</span>`:""}</span><span class="v">${money(N(a.balance))}</span></summary>
+    ${ST.accounts.map((a,i)=>`<details class="item" data-list="accounts"><summary><span><span class="t">${H(a.name)||"بدون اسم"}</span>${a.type==="sukuk"?`<span class="sub">${a.zakated===false?"صكوك · غير مزكاة (تدخل في زكاتك)":"صكوك · مزكاة من المصدر"}</span>`:""}${a.type==="deposit"?`<span class="sub">${depSub(a)}</span>`:""}</span><span class="v">${money(acctBal(a))}</span></summary>
       ${inp("اسم الحساب",`accounts.${i}.name`,{type:"text",title:""})}
-      ${inp("الرصيد (ر.س)",`accounts.${i}.balance`,{sum:"money"})}
+      ${hasItems(a)?"":inp("الرصيد (ر.س)",`accounts.${i}.balance`,{sum:"money",rerender:a.type==="deposit"})}
       ${inp("التصنيف",`accounts.${i}.type`,{type:"select",opts:ACCT_TYPES,rerender:true})}
       ${a.type==="sukuk"?`${zakTog(i)}<p class="muted" style="margin-top:4px">${a.zakated===false?"غير مزكاة: تُضاف قيمتها المتبقية إلى وعاء زكاتك السنوية.":"مزكاة: زكاتها تُخرج من المصدر (الجهة المصدرة/المدير)، فلا تُحسب في زكاتك."}</p>`:""}
+      ${a.type==="deposit"?depEditor(a,i):""}
       ${delBtn("accounts",i)}</details>`).join("")}
     ${addBtn("accounts",{name:"حساب جديد",type:"cash",balance:0},"إضافة حساب")}
-    <p class="muted">العائد على الودائع: ${N(ST.rates.deposit)}% — يُعدّل من الإعدادات. فائض الادخار يُضاف إلى الودائع.</p>
+    <p class="muted">العائد الافتراضي للودائع: ${N(ST.rates.deposit)}% (من الإعدادات)، ويُطبّق على فائض الادخار وعلى أي وديعة بلا عائد محدد.</p>
   </div>
 
   <div class="card"><h3>محفظة الأسهم ${money(st)}</h3>
@@ -652,7 +699,7 @@ function zakatCard(){
   const stkN=ST.stocks.filter(s=>(s.zakatMode||"company")!=="company").length;
   return `<div class="card"><h3>زكاتي · ${ymLabel(z.ym)} <span class="num" style="float:left">${money(z.zakat)}</span></h3>
     <div class="zrows">
-    ${line("النقد والودائع",z.zCash)}
+    ${line("النقد والودائع غير المزكاة",z.zCash,z.zDepEx>0?`(استُثني ${fmt(z.zDepEx)} ودائع مزكاة)`:"")}
     ${line("الصكوك غير المزكاة",z.zSuk)}
     ${line("الأسهم",z.zStk,stkN?`(${stkN} سهم غير مزكى من الشركة)`:"(كلها مزكاة من الشركة)")}
     ${line("التوزيعات المعاد استثمارها",z.zPool,ST.dividends.zakatPool===false?"(مستثناة)":"")}
@@ -759,7 +806,7 @@ function renderSettings(){
     <p class="muted">يُقفل التطبيق تلقائياً إذا غادرته أكثر من دقيقة.</p>
     <button class="btn danger" data-act="wipe">حذف كل البيانات من الجهاز</button>
   </div>
-  <p class="muted" style="text-align:center">ثروتي · الإصدار 1.5 · التوقعات تقديرية وليست نصيحة مالية</p>`;
+  <p class="muted" style="text-align:center">ثروتي · الإصدار 1.6 · التوقعات تقديرية وليست نصيحة مالية</p>`;
 }
 
 // =====================================================================
