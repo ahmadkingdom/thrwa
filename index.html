@@ -203,6 +203,7 @@ function project(st){
   const sched=st.sukukSchedule.map(x=>({ym:ymOf(x.month),amt:N(x.amount)})).filter(x=>x.ym!=null);
   const schedTot=sched.reduce((a,x)=>a+x.amt,0);
   const ratio=schedTot>0?sukPrincipal/schedTot:0;
+  const sukZakShare=sukPrincipal>0? st.accounts.filter(a=>a.type==="sukuk"&&a.zakated===false).reduce((x,a)=>x+N(a.balance),0)/sukPrincipal : 0;
   const nonInt=acctSum(st,"cash");
   const openCash=acctSum(st,"deposit")+acctSum(st,"cash")+N(st.openingAdjust);
   const stk=stockTotal(st);
@@ -210,7 +211,7 @@ function project(st){
   const dr=Math.pow(1+P(RT.deposit),1/12)-1, poolR=Math.pow(1+P(D.reinvestRate),1/12)-1;
   const infl=P(RT.inflation), sg=P(RT.stockGrowth);
   const startY=Math.floor(start/12);
-  const rows=[]; let cash=openCash, pool=0;
+  const rows=[]; let cash=openCash, pool=0, prevSuk=sukPrincipal;
   // loan payments by month for liabilities
   const loanAt=ym=>st.monthlyExpenses.filter(e=>e.end&&ymOf(e.end)>=ym).reduce((a,e)=>a+N(e.amount),0);
   const keep=!!R.keepAllowances;
@@ -235,7 +236,8 @@ function project(st){
     r.loan=loanAt(ym);
     r.annual=(st.annualExpenses.filter(e=>N(e.month)===m).reduce((a,e)=>a+N(e.amount),0)
              +st.annualExpenses.filter(e=>!N(e.month)).reduce((a,e)=>a+N(e.amount),0)/12)*fi;
-    r.zakat=m===N(RT.zakatMonth)? P(RT.zakat)*Math.max(0,cash) : 0;
+    r.zakatBase=Math.max(0,cash)+prevSuk*sukZakShare;
+    r.zakat=m===N(RT.zakatMonth)? P(RT.zakat)*r.zakatBase : 0;
     r.expense=r.living+r.loan+r.annual+r.zakat+r.evOut;
     r.net=r.income-r.expense;
     r.sale=st.assets.filter(a=>ymOf(a.sell)===ym).reduce((x,a)=>x+N(a.sellPrice),0);
@@ -244,7 +246,7 @@ function project(st){
     pool=D.reinvest? pool*(1+poolR)+r.div : 0;
     cash=cash+r.net+r.sale-r.buy-reinv+rec*ratio;
     r.pool=pool; r.cash=cash;
-    r.sukuk=sched.filter(x=>x.ym>ym).reduce((a,x)=>a+x.amt,0)*ratio;
+    r.sukuk=sched.filter(x=>x.ym>ym).reduce((a,x)=>a+x.amt,0)*ratio; prevSuk=r.sukuk;
     r.stocks=stk*Math.pow(1+sg,(ym-start)/12);
     let prop=0;
     for(const a of st.assets){
@@ -450,7 +452,7 @@ V.addEventListener("input",e=>{ const el=e.target, p=el.dataset.p; if(!p) return
   const s=el.closest("details")?.querySelector("summary .v"); if(s&&el.dataset.sum) s.innerHTML=el.dataset.sum==="money"?money(N(v)):H(v);
   const s2=el.closest("details")?.querySelector("summary .t"); if(s2&&el.dataset.title!==undefined) s2.textContent=v||"بدون اسم";
 });
-V.addEventListener("change",e=>{ if(e.target.dataset.rerender!==undefined) go(TAB); });
+V.addEventListener("change",e=>{ const z=e.target.dataset.zak; if(z!==undefined){ ST.accounts[+z].zakated=e.target.checked; scheduleSave(); go(TAB); return; } if(e.target.dataset.rerender!==undefined) go(TAB); });
 V.addEventListener("click",e=>{ const b=e.target.closest("[data-act]"); if(!b) return; ACTIONS[b.dataset.act](b.dataset); });
 function inp(label,path,{type="number",step="any",sum,title,opts,rerender,hint}={}){
   const v=getP(path);
@@ -465,6 +467,7 @@ function selNum(label,path,opts){ // numeric select (month numbers)
   return `<div class="f"><label>${label}</label><select data-n data-p="${path}">${opts.map(([k,l])=>`<option value="${k}" ${v===k?"selected":""}>${l}</option>`).join("")}</select></div>`;
 }
 const MONTH_OPTS=AR_MONTHS.map((m,i)=>[i+1,m]);
+function zakTog(i){ return `<label class="toggle"><span>مزكاة (زكاتها تُخرج من المصدر)</span><input type="checkbox" data-zak="${i}" ${ST.accounts[i].zakated!==false?"checked":""}></label>`; }
 function tog(label,path){ return `<label class="toggle"><span>${label}</span><input type="checkbox" data-p="${path}" ${getP(path)?"checked":""} data-rerender></label>`; }
 const uid=()=>Math.random().toString(36).slice(2,9);
 
@@ -581,10 +584,11 @@ function renderBal(){
   </div>
 
   <div class="card"><h3>الحسابات البنكية ${money(acctSum(ST,"deposit")+acctSum(ST,"cash")+acctSum(ST,"sukuk"))}</h3>
-    ${ST.accounts.map((a,i)=>`<details class="item" data-list="accounts"><summary><span class="t">${H(a.name)||"بدون اسم"}</span><span class="v">${money(N(a.balance))}</span></summary>
+    ${ST.accounts.map((a,i)=>`<details class="item" data-list="accounts"><summary><span><span class="t">${H(a.name)||"بدون اسم"}</span>${a.type==="sukuk"?`<span class="sub">${a.zakated===false?"صكوك · غير مزكاة (تدخل في زكاتك)":"صكوك · مزكاة من المصدر"}</span>`:""}</span><span class="v">${money(N(a.balance))}</span></summary>
       ${inp("اسم الحساب",`accounts.${i}.name`,{type:"text",title:""})}
       ${inp("الرصيد (ر.س)",`accounts.${i}.balance`,{sum:"money"})}
       ${inp("التصنيف",`accounts.${i}.type`,{type:"select",opts:ACCT_TYPES,rerender:true})}
+      ${a.type==="sukuk"?`${zakTog(i)}<p class="muted" style="margin-top:4px">${a.zakated===false?"غير مزكاة: تُضاف قيمتها المتبقية إلى وعاء زكاتك السنوية.":"مزكاة: زكاتها تُخرج من المصدر (الجهة المصدرة/المدير)، فلا تُحسب في زكاتك."}</p>`:""}
       ${delBtn("accounts",i)}</details>`).join("")}
     ${addBtn("accounts",{name:"حساب جديد",type:"cash",balance:0},"إضافة حساب")}
     <p class="muted">العائد على الودائع: ${N(ST.rates.deposit)}% — يُعدّل من الإعدادات. فائض الادخار يُضاف إلى الودائع.</p>
@@ -663,7 +667,7 @@ function renderFlow(){
       <div class="grid2">${inp("المبلغ السنوي",`annualExpenses.${i}.amount`,{sum:"money"})}${selNum("شهر الدفع",`annualExpenses.${i}.month`,[[0,"موزّع على الأشهر"],...MONTH_OPTS])}</div>
       ${delBtn("annualExpenses",i)}</details>`).join("")}
     ${addBtn("annualExpenses",{name:"مصروف سنوي جديد",amount:0,month:1},"إضافة مصروف سنوي")}
-    <p class="muted">الزكاة تُحسب تلقائياً (${N(ST.rates.zakat)}% من النقد في ${AR_MONTHS[N(ST.rates.zakatMonth)-1]||"—"}).</p>
+    <p class="muted">الزكاة تُحسب تلقائياً (${N(ST.rates.zakat)}% من النقد${ST.accounts.some(a=>a.type==="sukuk"&&a.zakated===false)?" والصكوك غير المزكاة":""} في ${AR_MONTHS[N(ST.rates.zakatMonth)-1]||"—"}).</p>
   </div>`;
 }
 
@@ -726,7 +730,7 @@ function renderSettings(){
     <p class="muted">يُقفل التطبيق تلقائياً إذا غادرته أكثر من دقيقة.</p>
     <button class="btn danger" data-act="wipe">حذف كل البيانات من الجهاز</button>
   </div>
-  <p class="muted" style="text-align:center">ثروتي · الإصدار 1.3 · التوقعات تقديرية وليست نصيحة مالية</p>`;
+  <p class="muted" style="text-align:center">ثروتي · الإصدار 1.4 · التوقعات تقديرية وليست نصيحة مالية</p>`;
 }
 
 // =====================================================================
