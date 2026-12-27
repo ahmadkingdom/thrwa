@@ -105,6 +105,8 @@ table.yt tr.cur td{font-weight:800}
 .item summary::-webkit-details-marker{display:none}
 .item[open] summary{margin-bottom:10px}
 .item summary .v{font-weight:700}
+.zrows .row{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line,rgba(127,127,127,.18))}
+.zrows .row.tot{font-weight:700;border-bottom:0}
 .item summary .sub{display:block;white-space:nowrap;font-size:12.5px;font-weight:400;color:var(--muted);margin-top:2px}
 .btn{border:0;border-radius:12px;padding:11px 14px;background:var(--navy);color:#fff;font-weight:700;width:100%}
 .btn.sec{background:var(--input);color:var(--ink);border:1px solid var(--line)}
@@ -180,6 +182,8 @@ const N=v=>{ const x=parseFloat(v); return isFinite(x)?x:0; };
 const P=v=>N(v)/100;
 
 function stockTotal(st){ return st.stocks.reduce((a,s)=>a+N(s.qty)*N(s.price),0); }
+function zakFactor(s){ const m=s.zakatMode||"company"; return m==="trade"?1: m==="invest"? P(s.zakatPct===""||s.zakatPct==null?25:s.zakatPct) : 0; }
+function stockZakBase(st){ return st.stocks.reduce((a,s)=>a+N(s.qty)*N(s.price)*zakFactor(s),0); }
 function stockCost(st){ return st.stocks.reduce((a,s)=>a+N(s.qty)*N(s.cost),0); }
 function acctSum(st,type){ return st.accounts.filter(a=>a.type===type).reduce((x,a)=>x+N(a.balance),0); }
 
@@ -207,11 +211,12 @@ function project(st){
   const nonInt=acctSum(st,"cash");
   const openCash=acctSum(st,"deposit")+acctSum(st,"cash")+N(st.openingAdjust);
   const stk=stockTotal(st);
+  const stkZakShare=stk>0? stockZakBase(st)/stk : 0, zakPool=st.dividends.zakatPool!==false;
   const otherDivs=st.stocks.filter(s=>N(s.dps)>0&&s.divMonth);
   const dr=Math.pow(1+P(RT.deposit),1/12)-1, poolR=Math.pow(1+P(D.reinvestRate),1/12)-1;
   const infl=P(RT.inflation), sg=P(RT.stockGrowth);
   const startY=Math.floor(start/12);
-  const rows=[]; let cash=openCash, pool=0, prevSuk=sukPrincipal;
+  const rows=[]; let cash=openCash, pool=0, prevSuk=sukPrincipal, prevStk=stk;
   // loan payments by month for liabilities
   const loanAt=ym=>st.monthlyExpenses.filter(e=>e.end&&ymOf(e.end)>=ym).reduce((a,e)=>a+N(e.amount),0);
   const keep=!!R.keepAllowances;
@@ -236,7 +241,8 @@ function project(st){
     r.loan=loanAt(ym);
     r.annual=(st.annualExpenses.filter(e=>N(e.month)===m).reduce((a,e)=>a+N(e.amount),0)
              +st.annualExpenses.filter(e=>!N(e.month)).reduce((a,e)=>a+N(e.amount),0)/12)*fi;
-    r.zakatBase=Math.max(0,cash)+prevSuk*sukZakShare;
+    r.zCash=Math.max(0,cash); r.zSuk=prevSuk*sukZakShare; r.zStk=prevStk*stkZakShare; r.zPool=zakPool?pool:0;
+    r.zakatBase=r.zCash+r.zSuk+r.zStk+r.zPool;
     r.zakat=m===N(RT.zakatMonth)? P(RT.zakat)*r.zakatBase : 0;
     r.expense=r.living+r.loan+r.annual+r.zakat+r.evOut;
     r.net=r.income-r.expense;
@@ -247,7 +253,7 @@ function project(st){
     cash=cash+r.net+r.sale-r.buy-reinv+rec*ratio;
     r.pool=pool; r.cash=cash;
     r.sukuk=sched.filter(x=>x.ym>ym).reduce((a,x)=>a+x.amt,0)*ratio; prevSuk=r.sukuk;
-    r.stocks=stk*Math.pow(1+sg,(ym-start)/12);
+    r.stocks=stk*Math.pow(1+sg,(ym-start)/12); prevStk=r.stocks;
     let prop=0;
     for(const a of st.assets){
       const b=ymOf(a.buy), s=ymOf(a.sell);
@@ -286,7 +292,7 @@ function blankState(){
   return {version:1, asOf:d.toISOString().slice(0,10), start:ymStr(cur), openingAdjust:0, salaryDay:27,
     salary:{gross:0,deduction:0,raisePct:0,firstRaise:"",bonusPct:0,tickets:0,ticketsMonth:1,education:0,educationMonth:9,otherMonthly:0},
     retirement:{month:"",pension:0,pensionGrowth:0,keepAllowances:false},
-    dividends:{quarterly:0,growth:0,reinvest:true,reinvestRate:4},
+    dividends:{quarterly:0,growth:0,reinvest:true,reinvestRate:4,zakatPool:true},
     rates:{deposit:0,stockGrowth:0,inflation:0,zakat:2.5,zakatMonth:2},
     accounts:[], sukukSchedule:[], stocks:[], monthlyExpenses:[], annualExpenses:[], assets:[], events:[], priceKey:"", pricesAt:"",
     ui:{sel:null}};
@@ -473,6 +479,7 @@ const uid=()=>Math.random().toString(36).slice(2,9);
 
 const ACTIONS={
   add(d){ const list=getP(d.list); list.push(JSON.parse(d.tpl)); scheduleSave(); go(TAB); setTimeout(()=>{ const all=V.querySelectorAll(`details[data-list="${d.list}"]`); const last=all[all.length-1]; if(last){ last.open=true; last.scrollIntoView({behavior:"smooth",block:"center"}); } },50); },
+  zakAll(d){ ST.stocks.forEach(s=>s.zakatMode=d.mode); scheduleSave(); go(TAB); toast("تم تطبيق طريقة الزكاة على كل الأسهم"); },
   del(d){ if(!confirm("حذف هذا البند؟")) return; getP(d.list).splice(+d.i,1); scheduleSave(); go(TAB); },
   sel(d){ ST.ui.sel=+d.ym; scheduleSave(); go("home"); },
   stamp(){ const d=new Date(); ST.asOf=d.toISOString().slice(0,10); let cur=d.getFullYear()*12+d.getMonth(); if(d.getDate()>=N(ST.salaryDay||27)) cur+=1;
@@ -572,6 +579,7 @@ function chart(rows,sel,ret){
 // =====================================================================
 // VIEW: BALANCES (accounts, stocks, sukuk, assets)
 // =====================================================================
+const ZAK_MODES=[["company","مزكاة من الشركة"],["invest","استثمار (نسبة الوعاء)"],["trade","متاجرة (كامل القيمة)"]];
 const ACCT_TYPES=[["deposit","ودائع بعائد"],["cash","نقد بدون عائد"],["sukuk","صكوك"]];
 function renderBal(){
   const M=model(), T=M.today, st=stockTotal(ST), sc=stockCost(ST);
@@ -605,8 +613,13 @@ function renderBal(){
       ${inp("عدد الأسهم",`stocks.${i}.qty`,{rerender:true})}${inp("السعر الحالي",`stocks.${i}.price`,{rerender:true})}
       ${inp("متوسط التكلفة",`stocks.${i}.cost`)}${inp("توزيع سنوي للسهم*",`stocks.${i}.dps`)}</div>
       ${selNum("شهر التوزيع*",`stocks.${i}.divMonth`,[[0,"—"],...MONTH_OPTS])}
+      ${inp("الزكاة",`stocks.${i}.zakatMode`,{type:"select",opts:ZAK_MODES,rerender:true})}
+      ${(s.zakatMode||"company")==="invest"?inp("نسبة الوعاء الزكوي من قيمة السهم %",`stocks.${i}.zakatPct`,{hint:"فارغ = 25% تقديرياً. النسبة الدقيقة من القوائم المالية للشركة"}):""}
+      <p class="muted">زكاة هذا السهم سنوياً ≈ <b class="num">${fmt(v*zakFactor(s)*P(ST.rates.zakat))}</b></p>
       ${delBtn("stocks",i)}</details>`;}).join("")}
     ${addBtn("stocks",{symbol:"",name:"سهم جديد",qty:0,cost:0,price:0,dps:0,divMonth:0},"إضافة سهم")}
+    <div class="note">الزكاة على المحفظة ≈ <b class="num">${fmt(stockZakBase(ST)*P(ST.rates.zakat))}</b> سنوياً. تطبيق على كل الأسهم:
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${ZAK_MODES.map(([k,l])=>`<button class="btn sec sm" data-act="zakAll" data-mode="${k}">${l}</button>`).join("")}</div></div>
     <p class="muted">* للأسهم خارج مبلغ التوزيعات الربعي فقط (مثل جدوى)، حتى لا تتكرر. النمو السنوي للمحفظة: ${N(ST.rates.stockGrowth)}%.</p>
   </div>
 
@@ -632,6 +645,21 @@ function renderBal(){
 // =====================================================================
 // VIEW: INCOME & EXPENSES
 // =====================================================================
+function zakatCard(){
+  const z=model().rows.find(r=>r.zakat>0); const pct=N(ST.rates.zakat);
+  if(!z) return `<div class="card"><h3>زكاتي</h3><p class="muted">لا توجد زكاة متوقعة.</p></div>`;
+  const line=(l,v,h)=>`<div class="row"><span>${l}${h?` <small class="muted">${h}</small>`:""}</span><span class="num">${fmt(v)}</span></div>`;
+  const stkN=ST.stocks.filter(s=>(s.zakatMode||"company")!=="company").length;
+  return `<div class="card"><h3>زكاتي · ${ymLabel(z.ym)} <span class="num" style="float:left">${money(z.zakat)}</span></h3>
+    <div class="zrows">
+    ${line("النقد والودائع",z.zCash)}
+    ${line("الصكوك غير المزكاة",z.zSuk)}
+    ${line("الأسهم",z.zStk,stkN?`(${stkN} سهم غير مزكى من الشركة)`:"(كلها مزكاة من الشركة)")}
+    ${line("التوزيعات المعاد استثمارها",z.zPool,ST.dividends.zakatPool===false?"(مستثناة)":"")}
+    <div class="row tot"><span>الوعاء الزكوي</span><span class="num">${fmt(z.zakatBase)}</span></div>
+    <div class="row tot"><span>الزكاة (${pct}%)</span><span class="num">${fmt(z.zakat)}</span></div></div>
+    <p class="muted">تقدير على أرصدة نهاية الشهر السابق. الأسهم والصكوك تُضبط من تبويب الأرصدة، ونسبة الزكاة وشهرها من الإعدادات.</p></div>`;
+}
 function renderFlow(){
   const S=ST.salary, me=ST.monthlyExpenses, ae=ST.annualExpenses;
   const mTot=me.reduce((a,e)=>a+N(e.amount),0), aTot=ae.reduce((a,e)=>a+N(e.amount),0);
@@ -649,7 +677,7 @@ function renderFlow(){
   <div class="card"><h3>التوزيعات النقدية</h3>
     <div class="grid2">${inp("التوزيعات كل ربع سنة","dividends.quarterly")}${inp("نمو التوزيعات السنوي %","dividends.growth")}</div>
     ${tog("إعادة استثمار التوزيعات","dividends.reinvest")}
-    ${ST.dividends.reinvest?inp("عائد التوزيعات المعاد استثمارها %","dividends.reinvestRate"):""}
+    ${ST.dividends.reinvest?inp("عائد التوزيعات المعاد استثمارها %","dividends.reinvestRate")+tog("الوعاء المعاد استثماره خاضع للزكاة","dividends.zakatPool"):""}
   </div>
 
   <div class="card"><h3>المصاريف الشهرية ${money(mTot)}</h3>
@@ -667,8 +695,9 @@ function renderFlow(){
       <div class="grid2">${inp("المبلغ السنوي",`annualExpenses.${i}.amount`,{sum:"money"})}${selNum("شهر الدفع",`annualExpenses.${i}.month`,[[0,"موزّع على الأشهر"],...MONTH_OPTS])}</div>
       ${delBtn("annualExpenses",i)}</details>`).join("")}
     ${addBtn("annualExpenses",{name:"مصروف سنوي جديد",amount:0,month:1},"إضافة مصروف سنوي")}
-    <p class="muted">الزكاة تُحسب تلقائياً (${N(ST.rates.zakat)}% من النقد${ST.accounts.some(a=>a.type==="sukuk"&&a.zakated===false)?" والصكوك غير المزكاة":""} في ${AR_MONTHS[N(ST.rates.zakatMonth)-1]||"—"}).</p>
-  </div>`;
+    <p class="muted">الزكاة تُحسب تلقائياً — التفاصيل في بطاقة «زكاتي» أدناه.</p>
+  </div>
+  ${zakatCard()}`;
 }
 
 // =====================================================================
@@ -730,7 +759,7 @@ function renderSettings(){
     <p class="muted">يُقفل التطبيق تلقائياً إذا غادرته أكثر من دقيقة.</p>
     <button class="btn danger" data-act="wipe">حذف كل البيانات من الجهاز</button>
   </div>
-  <p class="muted" style="text-align:center">ثروتي · الإصدار 1.4 · التوقعات تقديرية وليست نصيحة مالية</p>`;
+  <p class="muted" style="text-align:center">ثروتي · الإصدار 1.5 · التوقعات تقديرية وليست نصيحة مالية</p>`;
 }
 
 // =====================================================================
